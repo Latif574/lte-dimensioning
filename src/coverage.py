@@ -7,6 +7,8 @@ COEFF_SURFACE = {1: 2.6, 2: 1.73, 3: 1.95}
 
 def surface_site(rayon_km, n_secteurs=3):
     """Surface couverte par un site (km²) = coefficient x R²."""
+    if n_secteurs not in COEFF_SURFACE:
+        raise ValueError("Le nombre de secteurs doit être 1, 2 ou 3.")
     return COEFF_SURFACE[n_secteurs] * rayon_km ** 2
 
 

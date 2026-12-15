@@ -1,6 +1,7 @@
 """Interface Streamlit : saisie des paramètres + résultats."""
 import streamlit as st
 
+from src import graphiques
 from src.dimensioning import dimensionner
 
 st.set_page_config(page_title="Dimensionnement LTE", page_icon="📡")
@@ -32,7 +33,7 @@ penetration = st.sidebar.number_input("Pénétration", 0.0, 30.0, 15.0)
 interference = st.sidebar.number_input("Interférence", 0.0, 15.0, 3.0)
 
 # ---------- Calcul ----------
-res = dimensionner(
+params = dict(
     zone_km2=zone,
     n_abonnes=abonnes,
     trafic_abonne_mbps=trafic_abonne,
@@ -45,6 +46,11 @@ res = dimensionner(
     cm_db=3 if zone_type.startswith("Centre") else 0,
     marges_db=shadowing + penetration + interference,
 )
+try:
+    res = dimensionner(**params)
+except ValueError as erreur:
+    st.error(str(erreur))
+    st.stop()
 
 # ---------- Résultats ----------
 st.header("Résultat")
@@ -62,3 +68,15 @@ st.table({
                f"{res['rayon_km']:.3f}", f"{res['surface_site_km2']:.3f}",
                f"{res['debit_site_mbps']:.1f}", f"{res['trafic_mbps']:.0f}"],
 })
+
+# ---------- Graphiques ----------
+st.header("Graphiques")
+
+st.subheader("Sites selon le nombre d'abonnés")
+st.pyplot(graphiques.sites_vs_abonnes(params))
+
+st.subheader("Sites (couverture) selon la marge de pénétration")
+st.pyplot(graphiques.sites_vs_penetration(params, shadowing, interference))
+
+st.subheader("Rayon de cellule selon le MAPL")
+st.pyplot(graphiques.rayon_vs_mapl(freq, hb, hm, params["cm_db"], res["mapl"]))

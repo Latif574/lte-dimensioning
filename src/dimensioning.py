@@ -1,7 +1,9 @@
 """Orchestration : N = max(N_couv, N_cap)."""
 from src import capacity, coverage, link_budget, propagation
 
-# Valeurs par défaut = exemple de référence du cours (modifiables)
+PRB_HZ = 180e3  # un PRB = 12 sous-porteuses x 15 kHz = 180 kHz
+
+# Hypothèses de travail, à remplacer par celles du cours
 PARAMS_DEFAUT = {
     "zone_km2": 50,
     "n_abonnes": 50000,
@@ -14,21 +16,42 @@ PARAMS_DEFAUT = {
     "n_secteurs": 3,
     "efficacite": 1.7,
     "marges_db": 26,       # shadowing 8 + pénétration 15 + interférence 3
-    # Descendant (DL)
+    # Descendant (DL) : bande occupée = bande_mhz
     "dl_ptx_dbm": 43, "dl_gain_db": 18, "dl_pertes_db": 2, "dl_div_db": 0,
-    "dl_bande_hz": 10e6, "dl_nf_db": 7, "dl_sinr_db": 2,
-    # Montant (UL) : 10 PRB = 1,8 MHz
+    "dl_nf_db": 7, "dl_sinr_db": 2,
+    # Montant (UL) : le mobile émet sur ul_prb blocs de 180 kHz
     "ul_ptx_dbm": 23, "ul_gain_db": 18, "ul_pertes_db": 2, "ul_div_db": 3,
-    "ul_bande_hz": 1.8e6, "ul_nf_db": 3, "ul_sinr_db": 1,
+    "ul_prb": 10, "ul_nf_db": 3, "ul_sinr_db": 1,
 }
+
+
+def valider(p):
+    """Lève un ValueError clair si un paramètre est invalide."""
+    if p["zone_km2"] <= 0:
+        raise ValueError("La surface de la zone doit être strictement positive.")
+    if p["n_abonnes"] <= 0:
+        raise ValueError("Le nombre d'abonnés doit être strictement positif.")
+    if p["trafic_abonne_mbps"] <= 0:
+        raise ValueError("Le trafic par abonné doit être strictement positif.")
+    if p["bande_mhz"] <= 0:
+        raise ValueError("La bande passante doit être strictement positive.")
+    if p["efficacite"] <= 0:
+        raise ValueError("L'efficacité spectrale doit être strictement positive.")
+    if p["ul_prb"] <= 0:
+        raise ValueError("Le nombre de PRB en montant doit être strictement positif.")
+    if p["n_secteurs"] not in (1, 2, 3):
+        raise ValueError("Le nombre de secteurs doit être 1, 2 ou 3.")
 
 
 def dimensionner(**kwargs):
     p = {**PARAMS_DEFAUT, **kwargs}
+    valider(p)
 
     # 1. Bilan de liaison
-    s_dl = link_budget.sensibilite(p["dl_bande_hz"], p["dl_nf_db"], p["dl_sinr_db"])
-    s_ul = link_budget.sensibilite(p["ul_bande_hz"], p["ul_nf_db"], p["ul_sinr_db"])
+    bande_dl_hz = p["bande_mhz"] * 1e6
+    bande_ul_hz = p["ul_prb"] * PRB_HZ
+    s_dl = link_budget.sensibilite(bande_dl_hz, p["dl_nf_db"], p["dl_sinr_db"])
+    s_ul = link_budget.sensibilite(bande_ul_hz, p["ul_nf_db"], p["ul_sinr_db"])
     mapl_dl = link_budget.mapl(p["dl_ptx_dbm"], p["dl_gain_db"], p["dl_pertes_db"],
                                p["dl_div_db"], s_dl, p["marges_db"])
     mapl_ul = link_budget.mapl(p["ul_ptx_dbm"], p["ul_gain_db"], p["ul_pertes_db"],
