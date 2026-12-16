@@ -9,7 +9,7 @@ import sys
 import webbrowser
 from http.server import SimpleHTTPRequestHandler, ThreadingHTTPServer
 
-from src import analyse, coverage
+from src import analyse, coverage, projet
 from src.dimensioning import PARAMS_DEFAUT, PRB_HZ, dimensionner
 
 DOSSIER_WEB = os.path.join(os.path.dirname(os.path.abspath(__file__)), "web")
@@ -100,6 +100,42 @@ def rapport_pdf(donnees):
     return rapport.build_pdf(p, res, g, zone)
 
 
+MAX_ZONES = 50
+
+
+def calculer_projet(donnees):
+    """Dimensionne chaque zone du projet séparément, puis additionne les sites."""
+    zones = donnees.get("zones")
+    if not isinstance(zones, list) or not zones:
+        raise ValueError("Le projet ne contient aucune zone d'étude.")
+    if len(zones) > MAX_ZONES:
+        raise ValueError(f"Trop de zones (maximum {MAX_ZONES}).")
+    hypotheses = donnees.get("hypotheses") if isinstance(donnees.get("hypotheses"), dict) else {}
+    sortie, total = [], {"n_zones": len(zones), "n_zones_ok": 0, "surface_km2": 0.0, "n_abonnes": 0,
+                         "n_couv": 0, "n_cap": 0, "n_final": 0}
+    for i, z in enumerate(zones):
+        zid = str(z.get("id", f"z{i + 1}")) if isinstance(z, dict) else f"z{i + 1}"
+        try:
+            if not isinstance(z, dict):
+                raise ValueError("Zone invalide.")
+            for cle in ("surface_km2", "n_abonnes"):
+                if cle not in z:
+                    raise ValueError(f"Champ manquant : {cle}.")
+            params, autres = projet.parametres_zone(hypotheses, z)
+            res = calculer(params)
+            res["params"] = {**PARAMS_DEFAUT, **lire_parametres(params)}
+            res["autres_marges_db"] = autres
+            sortie.append({"id": zid, "ok": True, "res": res})
+            total["n_zones_ok"] += 1
+            total["surface_km2"] += res["params"]["zone_km2"]
+            total["n_abonnes"] += res["params"]["n_abonnes"]
+            for cle in ("n_couv", "n_cap", "n_final"):
+                total[cle] += res[cle]
+        except (ValueError, TypeError) as erreur:
+            sortie.append({"id": zid, "ok": False, "erreur": str(erreur)})
+    return {"zones": sortie, "total": total}
+
+
 class Handler(SimpleHTTPRequestHandler):
     extensions_map = {
         **SimpleHTTPRequestHandler.extensions_map,
@@ -123,6 +159,8 @@ class Handler(SimpleHTTPRequestHandler):
     def do_GET(self):
         if self.path == "/api/defaults":
             return self._json(200, PARAMS_DEFAUT)
+        if self.path == "/api/config":
+            return self._json(200, projet.config())
         return super().do_GET()
 
     def _pdf(self, octets):
@@ -135,18 +173,20 @@ class Handler(SimpleHTTPRequestHandler):
         self.wfile.write(octets)
 
     def do_POST(self):
-        routes = {"/api/dimensionner", "/api/graphiques", "/api/rapport"}
+        routes = {"/api/dimensionner", "/api/graphiques", "/api/rapport", "/api/projet/calculer"}
         if self.path not in routes:
             return self._json(404, {"erreur": "Adresse inconnue."})
         try:
             taille = int(self.headers.get("Content-Length", 0))
-            if taille > 100_000:
+            if taille > 400_000:
                 raise ValueError("Requête trop grande.")
             donnees = json.loads(self.rfile.read(taille) or b"{}")
             if not isinstance(donnees, dict):
                 raise ValueError("Requête invalide.")
             if self.path == "/api/dimensionner":
                 self._json(200, calculer(donnees))
+            elif self.path == "/api/projet/calculer":
+                self._json(200, calculer_projet(donnees))
             elif self.path == "/api/graphiques":
                 self._json(200, graphiques(donnees))
             else:

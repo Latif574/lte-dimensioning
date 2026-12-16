@@ -1,0 +1,234 @@
+/* Boîtes de dialogue métier : propriétés de zone, hypothèses du projet, graphiques, aide. */
+import { h, fr, entier, vider, icone } from './util.js';
+import { modale, Onglets } from './ui.js';
+
+const champ = (k, l, u, o = {}) => ({ k, l, u, ...o });
+
+export const GROUPES_HYPOTHESES = [
+  { titre: 'Trafic et débit', champs: [
+    champ('trafic_abonne_mbps', 'Trafic par abonné (heure chargée)', 'Mbit/s', { min: 0.0001, step: 0.01, aide: 'Trafic moyen d\'un abonné pendant l\'heure chargée.' }),
+    champ('volume_go_mois', 'Volume mensuel par abonné (0 = non utilisé)', 'Go', { min: 0, step: 0.5, aide: 'S\'il est renseigné, il remplace le trafic par abonné : volume x part d\'heure chargée.' }),
+    champ('part_heure_chargee', 'Part du trafic en heure chargée', '', { min: 0.001, max: 1, step: 0.01 }),
+    champ('debit_dl_user_mbps', 'Débit cible DL par utilisateur', 'Mbit/s', { min: 0.01, step: 0.1, aide: 'Débit visé pour un utilisateur actif ; sert au nombre d\'utilisateurs par cellule.' }),
+    champ('debit_ul_user_mbps', 'Débit cible UL par utilisateur', 'Mbit/s', { min: 0.01, step: 0.05 }),
+    champ('overbooking', 'Overbooking (0 = automatique)', '', { min: 0, step: 1, aide: 'Nombre d\'abonnés par utilisateur actif. 0 : débit cible / trafic par abonné.' }),
+  ] },
+  { titre: 'Radio', champs: [
+    champ('f_mhz', 'Fréquence', 'MHz', { min: 1500, max: 2000, step: 50, aide: 'COST231-Hata est valable de 1500 à 2000 MHz.' }),
+    champ('bande_mhz', 'Bande passante', 'MHz', { options: [1.4, 3, 5, 10, 15, 20] }),
+    champ('n_secteurs', 'Secteurs par site', '', { options: [1, 2, 3] }),
+    champ('hb_m', 'Hauteur de l\'eNodeB', 'm', { min: 10, max: 200, step: 1 }),
+    champ('hm_m', 'Hauteur du mobile', 'm', { min: 1, max: 3, step: 0.1 }),
+    champ('efficacite_auto', 'Efficacité spectrale', '', { options: [{ v: 0, t: 'Saisie manuelle' }, { v: 1, t: 'Table SINR → MCS' }] }),
+    champ('efficacite', 'Efficacité (saisie manuelle)', 'bit/s/Hz', { min: 0.1, step: 0.1 }),
+    champ('sinr_moyen_db', 'SINR moyen de la cellule (table MCS)', 'dB', { step: 1 }),
+  ] },
+  { titre: 'Marges', note: 'La marge de pénétration dépend de la morphologie : elle se règle dans les propriétés de chaque zone.', champs: [
+    champ('m_shadowing', 'Marge de shadowing', 'dB', { min: 0, step: 1 }),
+    champ('m_interference', 'Marge d\'interférence', 'dB', { min: 0, step: 1 }),
+  ] },
+  { titre: 'Bilan descendant', champs: [
+    champ('bord_auto', 'SINR requis (DL et UL)', '', { options: [{ v: 0, t: 'Saisi' }, { v: 1, t: 'Déduit du débit cible' }] }),
+    champ('prb_bord_dl', 'PRB alloués au bord de cellule (DL)', 'PRB', { min: 1, max: 100, step: 1 }),
+    champ('dl_ptx_dbm', 'Puissance d\'émission', 'dBm', { min: 0, step: 1 }),
+    champ('dl_gain_db', 'Gain d\'antenne', 'dBi', { min: 0, step: 1 }),
+    champ('dl_pertes_db', 'Pertes de câbles', 'dB', { min: 0, step: 0.5 }),
+    champ('dl_div_db', 'Gain de diversité', 'dB', { min: 0, step: 1 }),
+    champ('dl_nf_db', 'Figure de bruit', 'dB', { min: 0, step: 0.5 }),
+    champ('dl_sinr_db', 'SINR requis', 'dB', { step: 0.5 }),
+  ] },
+  { titre: 'Bilan montant', champs: [
+    champ('ul_ptx_dbm', 'Puissance d\'émission', 'dBm', { min: 0, step: 1 }),
+    champ('ul_gain_db', 'Gain d\'antenne', 'dBi', { min: 0, step: 1 }),
+    champ('ul_pertes_db', 'Pertes de câbles', 'dB', { min: 0, step: 0.5 }),
+    champ('ul_div_db', 'Gain de diversité', 'dB', { min: 0, step: 1 }),
+    champ('ul_prb', 'PRB alloués', 'PRB', { min: 1, max: 100, step: 1 }),
+    champ('ul_nf_db', 'Figure de bruit', 'dB', { min: 0, step: 0.5 }),
+    champ('ul_sinr_db', 'SINR requis', 'dB', { step: 0.5 }),
+    champ('efficacite_ul', 'Efficacité spectrale UL', 'bit/s/Hz', { min: 0.1, step: 0.1 }),
+    champ('ul_part_trafic', 'Trafic UL / trafic DL', '', { min: 0, step: 0.05 }),
+  ] },
+];
+
+function controle(c, valeur) {
+  if (c.options) {
+    const s = h('select', { id: 'f-' + c.k, title: c.aide || null });
+    c.options.forEach((o) => {
+      const v = typeof o === 'object' ? o.v : o;
+      s.append(h('option', { value: String(v) }, typeof o === 'object' ? o.t : String(v).replace('.', ',')));
+    });
+    s.value = String(valeur);
+    return s;
+  }
+  return h('input', { id: 'f-' + c.k, type: 'number', value: valeur, min: c.min ?? null, max: c.max ?? null, step: c.step ?? 'any', title: c.aide || null });
+}
+
+/* ---------- Propriétés d'une zone ---------- */
+export function dialogueZone(zone, config, { nouvelle = false } = {}) {
+  return new Promise((resolve) => {
+    const nom = h('input', { type: 'text', value: zone.nom, maxlength: '80', id: 'z-nom' });
+    const morph = h('select', { id: 'z-morph' }, ...Object.entries(config.morphologies).map(([k, m]) => h('option', { value: k }, m.libelle)));
+    morph.value = zone.morphologie;
+    const surface = h('input', { type: 'number', id: 'z-surface', value: zone.surface_km2, min: '0.001', step: 'any', readOnly: !!zone.polygone });
+    const abonnes = h('input', { type: 'number', id: 'z-abonnes', value: zone.n_abonnes, min: '1', step: '1' });
+    const pen = h('input', { type: 'number', id: 'z-pen', value: zone.penetration_db, min: '0', max: '60', step: '1' });
+    const notes = h('textarea', { id: 'z-notes', rows: '3', maxlength: '2000' }, zone.notes || '');
+    const aidePen = h('span', { class: 'discret' });
+    const erreur = h('div', { class: 'erreur-form', role: 'alert' });
+    let defautPrecedent = config.morphologies[zone.morphologie].penetration_db;
+    const majAide = () => { aidePen.textContent = `Défaut de la morphologie : ${config.morphologies[morph.value].penetration_db} dB`; };
+    morph.addEventListener('change', () => {
+      const nouveau = config.morphologies[morph.value].penetration_db;
+      if (parseFloat(pen.value) === defautPrecedent) pen.value = nouveau;
+      defautPrecedent = nouveau; majAide();
+    });
+    majAide();
+    const ligne = (lib, ctrl, plus) => h('label', { class: 'form-ligne' }, h('span', { class: 'form-lib' }, lib), h('span', { class: 'form-ctrl' }, ctrl, plus || null));
+    const contenu = h('div', { class: 'formulaire' },
+      ligne('Nom', nom),
+      ligne('Morphologie', morph),
+      ligne('Surface (km²)', surface, zone.polygone ? h('span', { class: 'discret' }, 'calculée depuis le polygone') : null),
+      ligne('Abonnés', abonnes),
+      ligne('Marge de pénétration (dB)', pen, aidePen),
+      ligne('Notes', notes),
+      erreur);
+    modale({
+      titre: nouvelle ? 'Nouvelle zone d\'étude' : 'Propriétés de la zone',
+      contenu,
+      boutons: [{ label: 'Annuler', valeur: false }, { label: 'OK', primaire: true, action: () => {
+        const n = nom.value.trim(), s = parseFloat(surface.value), a = parseFloat(abonnes.value), p = parseFloat(pen.value);
+        const msg = !n ? 'Le nom est obligatoire.' : !(s > 0) ? 'La surface doit être strictement positive.'
+          : !(Number.isInteger(a) && a >= 1) ? 'Le nombre d\'abonnés doit être un entier positif.'
+          : !(p >= 0 && p <= 60) ? 'La marge de pénétration doit être comprise entre 0 et 60 dB.' : '';
+        if (msg) { erreur.textContent = msg; return false; }
+        Object.assign(zone, { nom: n, morphologie: morph.value, surface_km2: zone.polygone ? zone.surface_km2 : s, n_abonnes: a, penetration_db: p, notes: notes.value });
+        resolve(true);
+      } }],
+      surFermeture: (v) => { if (v !== undefined && v !== false) return; resolve(false); },
+    });
+  });
+}
+
+/* ---------- Hypothèses du projet ---------- */
+export function dialogueHypotheses(hypotheses, config) {
+  return new Promise((resolve) => {
+    const conteneur = h('div', { class: 'hyp-onglets' });
+    const onglets = new Onglets(conteneur);
+    const champs = [];
+    GROUPES_HYPOTHESES.forEach((g, i) => {
+      const grille = h('div', { class: 'formulaire dense' });
+      if (g.note) grille.append(h('p', { class: 'note-form' }, g.note));
+      g.champs.forEach((c) => {
+        if (!(c.k in config.hypotheses)) return;
+        const ctrl = controle(c, hypotheses[c.k] ?? config.hypotheses[c.k]);
+        champs.push([c, ctrl]);
+        grille.append(h('label', { class: 'form-ligne', title: c.aide || null }, h('span', { class: 'form-lib' }, c.l), h('span', { class: 'form-ctrl' }, ctrl, h('span', { class: 'unite' }, c.u || ''))));
+      });
+      onglets.ajouter('g' + i, g.titre, h('div', { class: 'hyp-page' }, grille));
+    });
+    const erreur = h('div', { class: 'erreur-form', role: 'alert' });
+    const rendu = h('div', null, conteneur, erreur);
+    modale({
+      titre: 'Hypothèses du projet', large: true, contenu: rendu,
+      boutons: [
+        { label: 'Valeurs par défaut', action: () => {
+          champs.forEach(([c, ctrl]) => { ctrl.value = String(config.hypotheses[c.k]); });
+          erreur.textContent = ''; return false; } },
+        { label: 'Annuler', valeur: false },
+        { label: 'OK', primaire: true, action: () => {
+          const sortie = {};
+          for (const [c, ctrl] of champs) {
+            const v = parseFloat(ctrl.value);
+            if (!isFinite(v)) { erreur.textContent = `Valeur invalide : ${c.l}.`; return false; }
+            if (c.min !== undefined && v < c.min) { erreur.textContent = `${c.l} : minimum ${c.min}.`; return false; }
+            if (c.max !== undefined && v > c.max) { erreur.textContent = `${c.l} : maximum ${c.max}.`; return false; }
+            sortie[c.k] = v;
+          }
+          resolve(sortie);
+        } }],
+      surFermeture: (v) => { if (v === undefined || v === false) resolve(null); },
+    });
+  });
+}
+
+/* ---------- Graphiques d'analyse ---------- */
+export function dialogueGraphiques(g, nomZone) {
+  const cv = (id) => h('canvas', { id, class: 'cv-graphique' });
+  const c1 = cv('cv_rayon'), c2 = cv('cv_pen'), c3 = cv('cv_abo');
+  modale({ titre: `Graphiques d'analyse · ${nomZone}`, large: true, contenu: h('div', { class: 'graphiques' }, c1, c2, c3), boutons: [{ label: 'Fermer', primaire: true }] });
+  requestAnimationFrame(() => {
+    const C = window.Charts;
+    C.draw(c1, { titre: 'Rayon de cellule selon le MAPL', xlabel: 'MAPL (dB)', ylabel: 'Rayon (km)', kind: 'line',
+      series: [{ color: '#1F4E79', x: g.rayon_mapl.x, y: g.rayon_mapl.y }], vline: { x: g.rayon_mapl.mapl, label: 'MAPL = ' + fr(g.rayon_mapl.mapl) + ' dB' } });
+    C.draw(c2, { titre: 'Sites (couverture) selon la marge de pénétration', xlabel: 'Marge de pénétration (dB)', ylabel: 'Sites', kind: 'bar',
+      cats: g.penetration.x, values: g.penetration.y, surligne: g.penetration.x.indexOf(g.penetration.actuelle) });
+    C.draw(c3, { titre: 'Sites selon le nombre d\'abonnés', xlabel: 'Nombre d\'abonnés', ylabel: 'Sites', kind: 'line',
+      series: [{ label: 'Couverture', color: '#1f77b4', x: g.abonnes.x, y: g.abonnes.couverture },
+        { label: 'Capacité', color: '#ff7f0e', x: g.abonnes.x, y: g.abonnes.capacite },
+        { label: 'Résultat = max', color: '#111', dash: true, x: g.abonnes.x, y: g.abonnes.final }],
+      vline: { x: g.abonnes.seuil, label: 'Bascule : ' + entier(g.abonnes.seuil) + ' abonnés', color: '#555' } });
+  });
+}
+
+/* ---------- Aide ---------- */
+const para = (...t) => h('p', null, ...t);
+
+export function aidePerimetre() {
+  modale({ titre: 'Périmètre de l\'outil', large: true, boutons: [{ label: 'Fermer', primaire: true }], contenu: h('div', { class: 'aide' },
+    para('Cet outil fait du ', h('strong', null, 'dimensionnement'), ' LTE : il estime combien de sites, quelle capacité et quel budget de fréquences il faut pour une zone, à partir de formules et de modèles statistiques.'),
+    h('div', { class: 'aide-deux' },
+      h('div', null, h('h4', null, 'Dedans'), h('ul', null,
+        h('li', null, 'Bilan de liaison descendant et montant'), h('li', null, 'Rayon de cellule (COST231-Hata) et nombre de sites de couverture'),
+        h('li', null, 'Capacité : PRB, MCS, débit par cellule et par site, utilisateurs'), h('li', null, 'Plusieurs zones, chacune avec sa morphologie'),
+        h('li', null, 'Table des sites, graphiques, rapports'))),
+      h('div', null, h('h4', null, 'Dehors'), h('ul', null,
+        h('li', null, 'Prédiction de couverture pixel par pixel'), h('li', null, 'Cartes de terrain, de bâtiments, clutter'),
+        h('li', null, 'Simulations de trafic et d\'interférences'), h('li', null, 'Optimisation des antennes, PCI, voisinages'),
+        h('li', null, 'Import d\'un réseau existant')))),
+    para('Les positions des sites sont ', h('strong', null, 'indicatives'), ' (grille hexagonale) : l\'outil se place en amont d\'une planification détaillée.')) });
+}
+
+export function aideFormules() {
+  const f = (t, formule) => h('tr', null, h('td', null, t), h('td', { class: 'mono' }, formule));
+  modale({ titre: 'Formules utilisées', large: true, boutons: [{ label: 'Fermer', primaire: true }], contenu: h('div', { class: 'aide' },
+    h('table', { class: 'grille' }, h('tbody', null,
+      f('Sensibilité', '−174 + 10·log10(B) + NF + SINR'),
+      f('MAPL', 'P + G − pertes + diversité − sensibilité − marges'),
+      f('a(hm)', '(1,1·log f − 0,7)·hm − (1,56·log f − 0,8)'),
+      f('K', '46,3 + 33,9·log f − 13,82·log hb − a(hm) + CM (− correction suburbain / rural)'),
+      f('B', '44,9 − 6,55·log hb'),
+      f('Rayon', '10^((MAPL − K) / B)'),
+      f('Surface d\'un site', '2,6·R² (1 secteur) · 1,73·R² (2) · 1,95·R² (3)'),
+      f('Sites couverture', '⌈ surface de la zone / surface d\'un site ⌉'),
+      f('Débit de cellule', 'bande × efficacité spectrale'),
+      f('Sites capacité', '⌈ trafic / débit d\'un site ⌉  (maximum descendant / montant)'),
+      f('Sites total', 'max(couverture, capacité), par zone, puis somme des zones')))) });
+}
+
+export function aideRaccourcis() {
+  const l = (k, t) => h('tr', null, h('td', { class: 'mono' }, k), h('td', null, t));
+  modale({ titre: 'Raccourcis clavier', boutons: [{ label: 'Fermer', primaire: true }], contenu: h('table', { class: 'grille' }, h('tbody', null,
+    l('Ctrl + O', 'Ouvrir un projet'), l('Ctrl + S', 'Enregistrer'), l('Ctrl + Maj + S', 'Enregistrer sous'), l('F5', 'Calculer tout'),
+    l('F2', 'Renommer l\'élément sélectionné'), l('Alt + Entrée', 'Propriétés'), l('Suppr', 'Supprimer la zone sélectionnée'),
+    l('Entrée', 'Terminer un polygone en cours de dessin'), l('Échap', 'Annuler le dessin ou fermer une fenêtre'))) });
+}
+
+export function aideAPropos() {
+  modale({ titre: 'À propos', boutons: [{ label: 'Fermer', primaire: true }], contenu: h('div', { class: 'aide' },
+    h('h3', null, 'Dimensionnement LTE'), para('Projet 6 · Ingénierie des réseaux mobiles · ESP/UCAD'),
+    para('Outil de dimensionnement des réseaux LTE : couverture, capacité, zones multiples, rapports.'),
+    para('Les valeurs radio par défaut sont des hypothèses de travail à remplacer par celles du cours.')) });
+}
+
+export function aideGuide() {
+  const e = (n, t) => h('li', null, h('strong', null, n + ' '), t);
+  modale({ titre: 'Guide d\'utilisation', large: true, boutons: [{ label: 'Fermer', primaire: true }], contenu: h('div', { class: 'aide' },
+    h('ol', null,
+      e('Créer un projet.', 'Fichier > Nouveau projet, ou « Exemple du cours » pour voir un cas complet.'),
+      e('Régler les hypothèses.', 'Dimensionnement > Hypothèses du projet : fréquence, bande, bilan de liaison, trafic.'),
+      e('Ajouter des zones.', 'Dessinez un polygone ou un rectangle sur la carte, ou saisissez une surface. Choisissez la morphologie de chaque zone.'),
+      e('Calculer.', 'F5 : chaque zone est dimensionnée séparément, puis les sites sont additionnés.'),
+      e('Lire les résultats.', 'Tableaux du bas : synthèse, sites, bilan de liaison, couverture, capacité. Cliquez un site pour le voir sur la carte.'),
+      e('Enregistrer.', 'Fichier > Enregistrer : un fichier .lte.json que vous pouvez rouvrir plus tard.')),
+    para('Le panneau Événements garde la trace de chaque calcul et de ses avertissements.')) });
+}

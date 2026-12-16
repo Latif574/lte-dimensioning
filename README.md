@@ -1,55 +1,67 @@
 # lte-dimensioning
 
 Outil de dimensionnement LTE (Projet 6 - Ingénierie des réseaux mobiles, ESP/UCAD).
+Application web locale, organisée comme un logiciel de bureau (menus, explorateur en arbre, carte, tableaux, journal),
+limitée au **dimensionnement** : combien de sites, quelle capacité, quel budget de fréquences.
 
-Calcule le nombre de sites (eNodeB) nécessaires : `N = max(N_couv, N_cap)`,
-les place sur une carte à partir de la zone dessinée, trace les courbes d'analyse
-et exporte un rapport PDF.
-
-## Installation et lancement
+## Lancement
 
     pip install -r requirements.txt
     python server.py
 
-Le navigateur s'ouvre sur http://localhost:8000 (connexion internet requise pour les fonds de carte).
+Le navigateur s'ouvre sur http://localhost:8000 (connexion internet requise pour le fond de carte).
 Sous Windows, `py server.py` fonctionne aussi.
 
-## Fonctions
+## Utilisation
 
-- zone dessinée sur la carte (polygone ou rectangle) : la surface est calculée automatiquement ;
-- bilan de liaison descendant / montant, rayon COST231-Hata, couverture, capacité ;
-- bouton **Graphiques** : rayon selon le MAPL, sites selon la pénétration, sites selon les abonnés ;
-- bouton **Rapport PDF** : paramètres, tableaux de calcul, graphiques, hypothèses (nécessite `reportlab`) ;
-- avertissement si la zone dépasse 5 000 km2 (modèle urbain unique non réaliste) ;
-- efficacité spectrale déduite du SINR (table MCS de l'énoncé) ou saisie ;
-- SINR requis au bord de cellule déduit d'un débit cible par utilisateur (DL et UL) ;
-- utilisateurs actifs et abonnés par cellule (overbooking), en plus du calcul par trafic ;
-- capacité montante (le nombre de sites de capacité est le maximum DL / UL) ;
-- trafic par abonné calculé depuis un volume mensuel (Go) et la part d'heure chargée ;
-- environnement urbain, suburbain ou rural (corrections d'Okumura-Hata appliquées à COST231) ;
-- bouton **CSV** : paramètres et résultats, ouvrable dans Excel.
+1. **Accueil** : Nouveau projet, Ouvrir un fichier `.lte.json`, ou Exemple du cours (50 km2, 50 000 abonnés : 201 sites).
+2. **Zones d'étude** : dessinez un polygone ou un rectangle sur la carte, ou saisissez une surface. Chaque zone a sa morphologie
+   (dense urbain, urbain, suburbain, rural) qui règle la marge de pénétration, la correction de ville et le modèle de propagation.
+3. **Hypothèses** : paramètres radio communs à toutes les zones (fréquence, bande, bilan de liaison, capacité, débits cibles).
+4. **Résultats** : chaque zone est dimensionnée séparément, puis les sites sont additionnés. Onglets Résultats, Sites,
+   Bilan de liaison, Couverture, Capacité. Le journal Événements garde la trace des calculs et des avertissements.
+5. **Export** : table des sites (CSV), rapport PDF et graphiques d'analyse de la zone sélectionnée, projet (`.lte.json`).
+
+Raccourcis : Ctrl+O ouvrir, Ctrl+S enregistrer, F5 calculer, F2 renommer, Suppr supprimer la zone, Alt+Entrée propriétés.
 
 ## Structure
 
-- `server.py`           : serveur local + API (`/api/dimensionner`, `/api/graphiques`, `/api/rapport`)
-- `web/`                : interface (carte Leaflet, paramètres, résultats, graphiques canvas)
+- `server.py`           : serveur local + API (`/api/config`, `/api/projet/calculer`, `/api/graphiques`, `/api/rapport`, ...)
+- `web/index.html`, `web/style.css` : coque de l'application
+- `web/js/app.js`      : pilotage du projet, menus, explorateur, calculs
+- `web/js/ui.js`       : menus, boîtes de dialogue, onglets, séparateurs
+- `web/js/carte.js`    : carte Leaflet (zones, sites, dessin)
+- `web/js/tables.js`, `dialogues.js`, `projet.js`, `util.js` : tableaux, boîtes de dialogue, fichier projet, outils
+- `web/geo.js`, `web/charts.js` : géométrie (aire, placement des sites), graphiques canvas
 - `src/link_budget.py`  : sensibilité, MAPL (DL/UL)
-- `src/propagation.py`  : COST231-Hata, rayon de cellule
+- `src/propagation.py`  : COST231-Hata, corrections suburbain / rural, rayon de cellule
 - `src/coverage.py`     : surface d'un site, N_couv
-- `src/capacity.py`     : débit par site, N_cap
-- `src/dimensioning.py` : orchestre tout (hypothèses de travail par défaut)
+- `src/capacity.py`     : débits, utilisateurs par cellule, N_cap
 - `src/mcs.py`          : table SINR / modulation / efficacité spectrale
-- `src/analyse.py`      : données des graphiques d'analyse
-- `src/rapport.py`      : génération du rapport PDF
+- `src/morphologie.py`  : morphologies de zone et valeurs par défaut
+- `src/projet.py`       : paramètres d'une zone à partir des hypothèses du projet
+- `src/dimensioning.py` : orchestre le moteur pour une zone
+- `src/analyse.py`, `src/rapport.py` : données des graphiques, rapport PDF
 - `tests/`              : tests pytest et test Node de `web/geo.js`
+
+## Format du fichier projet
+
+JSON avec `format: "lte-dimensioning"` et un numéro de `version` (actuellement 1). Les résultats ne sont pas enregistrés :
+ils sont recalculés à l'ouverture. Un fichier d'une version plus récente est refusé avec un message clair.
 
 ## Tests
 
     python -m pytest
     node tests/geo.test.js      (facultatif, nécessite Node.js)
 
-## Hypothèses
+## Hypothèses et limites
 
-Les valeurs radio par défaut (puissances, marges, efficacité spectrale, trafic par abonné)
-sont des hypothèses de travail à remplacer par celles du cours. La carte est indicative :
-les sites sont placés sur un réseau hexagonal, ce n'est pas une planification radio.
+Les valeurs radio par défaut (puissances, marges, efficacité spectrale, trafic par abonné) sont des hypothèses de travail
+à remplacer par celles du cours. Les corrections suburbain et rural sont celles d'Okumura-Hata appliquées à COST231.
+La position des sites est indicative (réseau hexagonal) : l'outil se place en amont d'une planification radio détaillée.
+Les sites d'un projet sont la somme des sites de chaque zone : le total peut dépasser de quelques sites un calcul unique
+sur la surface totale, car chaque zone arrondit vers le haut.
+
+## Prévu ensuite
+
+Qualité de service, coûts, répartition des fréquences, rapport PDF et Excel du projet entier.

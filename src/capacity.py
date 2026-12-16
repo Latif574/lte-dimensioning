@@ -19,7 +19,7 @@ def trafic_total(n_abonnes, trafic_par_abonne_mbps):
 
 def n_cap(trafic_mbps, debit_site_mbps):
     """Nombre de sites pour la capacité = ceil(trafic / débit site)."""
-    return math.ceil(trafic_mbps / debit_site_mbps)
+    return ceil_propre(trafic_mbps / debit_site_mbps)
 
 
 def ceil_propre(x):

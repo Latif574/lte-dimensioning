@@ -12,6 +12,11 @@ def surface_site(rayon_km, n_secteurs=3):
     return COEFF_SURFACE[n_secteurs] * rayon_km ** 2
 
 
+def plafond(x):
+    """Plafond insensible aux erreurs d'arrondi (70,00000000000001 donne 70, pas 71)."""
+    return math.ceil(round(x, 9))
+
+
 def n_couv(zone_km2, rayon_km, n_secteurs=3):
     """Nombre de sites pour la couverture = ceil(zone / surface d'un site)."""
-    return math.ceil(zone_km2 / surface_site(rayon_km, n_secteurs))
+    return plafond(zone_km2 / surface_site(rayon_km, n_secteurs))

@@ -115,7 +115,9 @@ def build_pdf(params, res, graphes=None, zone=None):
     ], [4, 4, 5, 4]))
     if zone:
         origine = "dessinée sur la carte" if zone.get("source") == "carte" else "saisie manuellement"
-        txt = f"Zone d'étude {origine} : {fr(zone.get('surface_km2', p['zone_km2']), 2)} km2"
+        nom = f" « {zone['nom']} »" if zone.get("nom") else ""
+        morph = f" ({zone['morphologie']})" if zone.get("morphologie") else ""
+        txt = f"Zone d'étude{nom}{morph} {origine} : {fr(zone.get('surface_km2', p['zone_km2']), 2)} km2"
         if zone.get("centre"):
             txt += f" - centre : {fr(zone['centre'][0], 4)}, {fr(zone['centre'][1], 4)}"
         histoire.append(Spacer(1, 4))
