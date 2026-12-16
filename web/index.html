@@ -1,0 +1,89 @@
+<!DOCTYPE html>
+<html lang="fr">
+<head>
+<meta charset="utf-8">
+<title>Dimensionnement LTE</title>
+<link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/leaflet/1.9.4/leaflet.css">
+<link rel="stylesheet" href="style.css">
+</head>
+<body>
+
+<header id="toolbar">
+  <div class="marque">Dimensionnement LTE<small>Projet 6 - ESP/UCAD</small></div>
+
+  <div class="groupe">
+    <input id="q" type="text" placeholder="Rechercher un lieu (ex. Dakar)">
+    <button id="b_go" class="btn">Aller</button>
+  </div>
+
+  <div class="groupe">
+    <button id="b_poly" class="btn" title="Dessiner la zone d'étude (polygone)">
+      <svg viewBox="0 0 16 16" width="14" height="14"><polygon points="3,12 2,5 8,2 14,6 12,13" fill="none" stroke="currentColor" stroke-width="1.5"/></svg>
+      Zone polygone</button>
+    <button id="b_rect" class="btn" title="Dessiner la zone d'étude (rectangle)">
+      <svg viewBox="0 0 16 16" width="14" height="14"><rect x="2.5" y="3.5" width="11" height="9" fill="none" stroke="currentColor" stroke-width="1.5"/></svg>
+      Zone rectangle</button>
+    <button id="b_clear" class="btn">Effacer la zone</button>
+  </div>
+
+  <div class="groupe">
+    <label><input type="checkbox" id="chk_sites" checked> Afficher les sites</label>
+    <label>Fond
+      <select id="fond"><option value="plan">Plan</option><option value="sat">Satellite</option></select>
+    </label>
+  </div>
+
+  <div class="groupe">
+    <button id="b_graph" class="btn" title="Courbes d'analyse (rayon, pénétration, abonnés)">Graphiques</button>
+    <button id="b_pdf" class="btn" title="Exporter un rapport PDF">Rapport PDF</button>
+    <button id="b_csv" class="btn" title="Exporter les paramètres et résultats (Excel)">CSV</button>
+  </div>
+
+  <div class="groupe">
+    <button id="b_calc" class="btn primaire">
+      <svg viewBox="0 0 16 16" width="12" height="12"><polygon points="3,2 14,8 3,14" fill="currentColor"/></svg>
+      Calculer</button>
+  </div>
+</header>
+
+<aside id="explorateur">
+  <div class="titre">Explorateur - Paramètres</div>
+  <div id="explorer"></div>
+</aside>
+
+<main id="carte">
+  <div id="map"></div>
+  <div id="legende">
+    <div><span class="pastille zone"></span>Zone d'étude</div>
+    <div><span class="pastille site"></span>Sites : <b id="leg_n">-</b></div>
+  </div>
+</main>
+
+<section id="dock">
+  <div class="panneau"><div class="titre">Résultat</div><div id="kpi" class="corps"></div></div>
+  <div class="panneau"><div class="titre">Bilan de liaison</div><div id="t_bilan" class="corps"></div></div>
+  <div class="panneau"><div class="titre">Couverture (COST231-Hata)</div><div id="t_couv" class="corps"></div></div>
+  <div class="panneau"><div class="titre">Capacité</div><div id="t_cap" class="corps"></div></div>
+</section>
+
+<dialog id="dlg_graph">
+  <div class="dlg-tete"><b>Graphiques d'analyse</b>
+    <button id="b_graph_close" class="btn">Fermer</button></div>
+  <div class="dlg-corps">
+    <canvas id="cv_rayon"></canvas>
+    <canvas id="cv_pen"></canvas>
+    <canvas id="cv_abo"></canvas>
+  </div>
+</dialog>
+
+<footer id="statut">
+  <span id="st_msg">Prêt.</span>
+  <span class="droite"><span id="st_coords">Lat - Lon -</span><span id="st_zoom"></span><span id="st_zone"></span></span>
+</footer>
+
+<script src="https://cdnjs.cloudflare.com/ajax/libs/leaflet/1.9.4/leaflet.js"></script>
+<script src="geo.js"></script>
+<script src="charts.js"></script>
+<script src="app.js"></script>
+</body>
+</html>

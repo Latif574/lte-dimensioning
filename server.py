@@ -1,0 +1,184 @@
+"""Serveur local : interface web (dossier web/) + API de calcul.
+
+Lancement :  py server.py
+"""
+import json
+import math
+import os
+import sys
+import webbrowser
+from http.server import SimpleHTTPRequestHandler, ThreadingHTTPServer
+
+from src import analyse, coverage
+from src.dimensioning import PARAMS_DEFAUT, PRB_HZ, dimensionner
+
+DOSSIER_WEB = os.path.join(os.path.dirname(os.path.abspath(__file__)), "web")
+ENTIERS = {"n_secteurs", "ul_prb", "n_abonnes", "type_zone", "efficacite_auto", "bord_auto", "prb_bord_dl"}
+PRB_PAR_BANDE = {1.4: 6, 3: 15, 5: 25, 10: 50, 15: 75, 20: 100}
+
+
+SURFACE_MAX_MODELE_KM2 = 5000
+
+
+def lire_parametres(donnees):
+    """Convertit et valide les paramètres reçus (clés inconnues ignorées)."""
+    params = {}
+    for cle in PARAMS_DEFAUT:
+        if cle not in donnees:
+            continue
+        try:
+            valeur = float(donnees[cle])
+        except (TypeError, ValueError):
+            raise ValueError(f"Valeur invalide pour « {cle} ».")
+        if not math.isfinite(valeur):
+            raise ValueError(f"Valeur invalide pour « {cle} ».")
+        if cle in ENTIERS:
+            if not valeur.is_integer():
+                raise ValueError(f"« {cle} » doit être un entier.")
+            valeur = int(valeur)
+        params[cle] = valeur
+    return params
+
+
+def calculer(donnees):
+    """Valide les entrées, lance le dimensionnement, ajoute les valeurs intermédiaires."""
+    params = lire_parametres(donnees)
+    try:
+        res = dimensionner(**params)
+        p = {**PARAMS_DEFAUT, **params}
+        res.update({
+            "coeff_surface": coverage.COEFF_SURFACE[p["n_secteurs"]],
+            "prb": PRB_PAR_BANDE.get(p["bande_mhz"]),
+            "bande_ul_mhz": p["ul_prb"] * PRB_HZ / 1e6,
+        })
+    except (OverflowError, ZeroDivisionError):
+        raise ValueError("Paramètres hors plage : le calcul n'est pas possible.")
+    res["avertissements"] = avertissements(p)
+    return res
+
+
+def avertissements(p):
+    """Messages de prudence (le calcul reste possible)."""
+    msgs = []
+    if p["zone_km2"] > SURFACE_MAX_MODELE_KM2:
+        seuil = f"{SURFACE_MAX_MODELE_KM2:,}".replace(",", " ")
+        msgs.append(f"Zone très étendue (plus de {seuil} km²) : "
+                    "un modèle urbain unique n'est plus réaliste, découpez la zone.")
+    return msgs
+
+
+def _autres_marges(donnees):
+    try:
+        v = float(donnees.get("autres_marges_db", 11))
+    except (TypeError, ValueError):
+        raise ValueError("Valeur invalide pour « autres_marges_db ».")
+    if not math.isfinite(v) or v < 0:
+        raise ValueError("Valeur invalide pour « autres_marges_db ».")
+    return v
+
+
+def graphiques(donnees):
+    """Données des trois graphiques d'analyse."""
+    params = lire_parametres(donnees)
+    try:
+        dimensionner(**params)  # valide les paramètres avant de tracer
+        return analyse.tous_les_graphiques(params, _autres_marges(donnees))
+    except (OverflowError, ZeroDivisionError):
+        raise ValueError("Paramètres hors plage : le calcul n'est pas possible.")
+
+
+def rapport_pdf(donnees):
+    """Rapport PDF (octets). Corps : {params: {...}, autres_marges_db, zone: {...}}."""
+    from src import rapport
+    brut = donnees.get("params")
+    if not isinstance(brut, dict):
+        raise ValueError("Paramètres manquants.")
+    res = calculer(brut)
+    p = {**PARAMS_DEFAUT, **lire_parametres(brut)}
+    g = graphiques({**brut, "autres_marges_db": donnees.get("autres_marges_db", 11)})
+    zone = donnees.get("zone") if isinstance(donnees.get("zone"), dict) else None
+    return rapport.build_pdf(p, res, g, zone)
+
+
+class Handler(SimpleHTTPRequestHandler):
+    extensions_map = {
+        **SimpleHTTPRequestHandler.extensions_map,
+        ".js": "application/javascript",
+        ".css": "text/css",
+        ".html": "text/html",
+    }
+
+    def __init__(self, *args, **kwargs):
+        super().__init__(*args, directory=DOSSIER_WEB, **kwargs)
+
+    def _json(self, code, objet):
+        corps = json.dumps(objet).encode("utf-8")
+        self.send_response(code)
+        self.send_header("Content-Type", "application/json; charset=utf-8")
+        self.send_header("Content-Length", str(len(corps)))
+        self.send_header("Cache-Control", "no-store")
+        self.end_headers()
+        self.wfile.write(corps)
+
+    def do_GET(self):
+        if self.path == "/api/defaults":
+            return self._json(200, PARAMS_DEFAUT)
+        return super().do_GET()
+
+    def _pdf(self, octets):
+        self.send_response(200)
+        self.send_header("Content-Type", "application/pdf")
+        self.send_header("Content-Disposition", 'attachment; filename="rapport_dimensionnement_LTE.pdf"')
+        self.send_header("Content-Length", str(len(octets)))
+        self.send_header("Cache-Control", "no-store")
+        self.end_headers()
+        self.wfile.write(octets)
+
+    def do_POST(self):
+        routes = {"/api/dimensionner", "/api/graphiques", "/api/rapport"}
+        if self.path not in routes:
+            return self._json(404, {"erreur": "Adresse inconnue."})
+        try:
+            taille = int(self.headers.get("Content-Length", 0))
+            if taille > 100_000:
+                raise ValueError("Requête trop grande.")
+            donnees = json.loads(self.rfile.read(taille) or b"{}")
+            if not isinstance(donnees, dict):
+                raise ValueError("Requête invalide.")
+            if self.path == "/api/dimensionner":
+                self._json(200, calculer(donnees))
+            elif self.path == "/api/graphiques":
+                self._json(200, graphiques(donnees))
+            else:
+                self._pdf(rapport_pdf(donnees))
+        except RuntimeError as erreur:      # reportlab absent
+            self._json(501, {"erreur": str(erreur)})
+        except ValueError as erreur:
+            self._json(400, {"erreur": str(erreur)})
+
+    def log_message(self, *args):
+        pass
+
+
+def main():
+    ouvrir = "--no-open" not in sys.argv
+    for port in range(8000, 8011):
+        try:
+            serveur = ThreadingHTTPServer(("127.0.0.1", port), Handler)
+            break
+        except OSError:
+            continue
+    else:
+        sys.exit("Aucun port libre entre 8000 et 8010.")
+    adresse = f"http://localhost:{port}"
+    print(f"Outil de dimensionnement LTE : {adresse}  (Ctrl+C pour arrêter)")
+    if ouvrir:
+        webbrowser.open(adresse)
+    try:
+        serveur.serve_forever()
+    except KeyboardInterrupt:
+        print("\nArrêt.")
+
+
+if __name__ == "__main__":
+    main()
