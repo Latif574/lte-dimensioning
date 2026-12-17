@@ -220,3 +220,22 @@ table.evenements td:last-child { white-space: normal; }
 .geo-lieu-plein { display: block; font-size: 11.5px; }
 .assistant h4 { margin: 14px 0 6px; font-size: 12px; text-transform: uppercase; letter-spacing: .05em; color: var(--discret); }
 .assistant h4:first-of-type { margin-top: 12px; }
+
+/* Explorateur repliable */
+.panneau-titre .icone-btn { border: 0; background: transparent; cursor: pointer; color: var(--discret); display: inline-flex; padding: 2px; border-radius: 4px; }
+.panneau-titre .icone-btn:hover { background: var(--survol, rgba(127,127,127,.18)); color: var(--texte, inherit); }
+.rail-explorateur { flex: none; width: 22px; border: 0; border-right: 1px solid var(--bordure); background: var(--panneau2); color: var(--discret); cursor: pointer; display: flex; align-items: flex-start; justify-content: center; padding-top: 8px; }
+.rail-explorateur[hidden] { display: none; }
+.rail-explorateur:hover { background: var(--survol, rgba(127,127,127,.18)); color: var(--texte, inherit); }
+
+/* Assistant « Nouveau projet » en étapes */
+.geo-panneau.sans-onglets > .onglets-barre { display: none; }
+.assistant-intro { margin: 0 0 12px; color: var(--discret); }
+.modes-liste { display: flex; flex-direction: column; gap: 6px; }
+.mode-option { display: flex; align-items: flex-start; gap: 10px; padding: 8px 12px; border: 1px solid var(--bordure); border-radius: 6px; cursor: pointer; }
+.mode-option:hover { background: var(--panneau2); }
+.mode-option.choisi { border-color: var(--accent, #1f5ea8); background: var(--panneau2); }
+.mode-option input { margin-top: 3px; }
+.mode-option .mode-titre { font-weight: 600; display: block; }
+.mode-option .mode-aide { display: block; font-size: 12px; color: var(--discret); }
+.onglet-fermer:hover { color: var(--texte, inherit); }

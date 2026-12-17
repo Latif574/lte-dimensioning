@@ -128,9 +128,9 @@ export function dialogueHypotheses(hypotheses, config) {
       onglets.ajouter('g' + i, g.titre, h('div', { class: 'hyp-page' }, grille));
     });
     const erreur = h('div', { class: 'erreur-form', role: 'alert' });
-    const rendu = h('div', null, conteneur, erreur);
+    const rendu = h('div', null, h('p', { class: 'note-form' }, 'Ces paramètres sont communs à toutes les zones du projet. Ce qui dépend d\'une zone (surface, abonnés, morphologie) se règle dans les propriétés de la zone.'), conteneur, erreur);
     modale({
-      titre: 'Hypothèses du projet', large: true, contenu: rendu,
+      titre: 'Paramètres radio du projet', large: true, contenu: rendu,
       boutons: [
         { label: 'Valeurs par défaut', action: () => {
           champs.forEach(([c, ctrl]) => { ctrl.value = String(config.hypotheses[c.k]); });
@@ -226,7 +226,7 @@ export function aideGuide() {
   modale({ titre: 'Guide d\'utilisation', large: true, boutons: [{ label: 'Fermer', primaire: true }], contenu: h('div', { class: 'aide' },
     h('ol', null,
       e('Créer un projet.', 'Fichier > Nouveau projet, ou « Exemple du cours » pour voir un cas complet.'),
-      e('Régler les hypothèses.', 'Dimensionnement > Hypothèses du projet : fréquence, bande, bilan de liaison, trafic.'),
+      e('Régler les paramètres radio.', 'Dimensionnement > Paramètres radio du projet : fréquence, bande, bilan de liaison, trafic.'),
       e('Ajouter des zones.', 'Dessinez un polygone ou un rectangle sur la carte, ou saisissez une surface. Choisissez la morphologie de chaque zone.'),
       e('Calculer.', 'F5 : chaque zone est dimensionnée séparément, puis les sites sont additionnés.'),
       e('Lire les résultats.', 'Tableaux du bas : synthèse, sites, bilan de liaison, couverture, capacité. Cliquez un site pour le voir sur la carte.'),

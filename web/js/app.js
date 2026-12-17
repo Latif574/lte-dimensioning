@@ -17,7 +17,16 @@ const etat = {
   selection: { type: null, id: null }, sites: {}, listeSites: [], ouvert: new Set(['projet', 'zones', 'resultats']),
   evenements: [], calculId: 0, carte: null, filtreSites: 'toutes', attente: null,
 };
-let ongletsDocs, ongletsTables, conteneurCarte;
+let ongletsDocs, ongletsTables, conteneurCarte, noeudAccueil;
+
+/* Onglets de documents (Accueil, Carte) : fermables, et rouverts à la demande. */
+function montrerDoc(id) {
+  if (!ongletsDocs.a(id)) {
+    if (id === 'carte') ongletsDocs.ajouter('carte', 'Carte', conteneurCarte, { fermable: true });
+    else if (id === 'accueil') { ongletsDocs.ajouter('accueil', 'Accueil', noeudAccueil, { fermable: true }); rendreAccueil(); }
+  }
+  ongletsDocs.choisir(id);
+}
 
 /* ============ Réseau ============ */
 async function appel(url, corps) {
@@ -81,8 +90,7 @@ function ouvrirProjet(p, handle = null, message = null) {
   etat.projet = p; etat.handle = handle; etat.modifie = false;
   etat.selection = { type: 'projet', id: null }; etat.sites = {}; etat.listeSites = [];
   etat.ouvert = new Set(['projet', 'zones', 'resultats']);
-  if (!ongletsDocs.a('carte')) ongletsDocs.ajouter('carte', 'Carte', conteneurCarte);
-  ongletsDocs.choisir('carte');
+  montrerDoc('carte');
   journal('info', message || `Projet « ${p.nom} » ouvert (${p.zones.length} zone(s)).`);
   rendreTout();
   if (p.zones.length) calculerTout('ouverture').then(() => { if (etat.carte && etat.carte.prete) etat.carte.toutVoir(); });
@@ -144,7 +152,7 @@ async function fermerProjet() {
   etat.projet = null; etat.handle = null; etat.modifie = false; etat.sites = {}; etat.listeSites = [];
   etat.selection = { type: null, id: null };
   ongletsDocs.retirer('carte');
-  ongletsDocs.choisir('accueil');
+  montrerDoc('accueil');
   rendreTout(); journal('info', 'Projet fermé.');
 }
 
@@ -176,7 +184,7 @@ async function ajouterZone(partiel, { sansDialogue = false, zoom = false } = {})
   etat.selection = { type: 'zone', id: zone.id };
   journal('info', `Zone « ${zone.nom} » ajoutée (${fr(zone.surface_km2, 2)} km², ${etat.config.morphologies[zone.morphologie].libelle}).`);
   marquerModifie(); rendreTout(); planifierCalcul();
-  if (zoom && zone.polygone) { ongletsDocs.choisir('carte'); etat.carte.zoomZone(zone.id); }
+  if (zoom && zone.polygone) { montrerDoc('carte'); etat.carte.zoomZone(zone.id); }
 }
 async function definirZonePrecise() {
   if (!aProjet()) return;
@@ -193,7 +201,7 @@ async function definirZonePrecise() {
   journal('info', `${r.zones.length} zones ajoutées depuis la définition précise (morphologie et abonnés par défaut : à ajuster dans les propriétés).`);
   if (r.info) journal('warn', r.info);
   marquerModifie(); rendreTout(); planifierCalcul();
-  ongletsDocs.choisir('carte'); setTimeout(() => etat.carte.toutVoir(), 50);
+  montrerDoc('carte'); setTimeout(() => etat.carte.toutVoir(), 50);
 }
 async function redefinirGeometrie(id) {
   const z = etat.projet.zones.find((x) => x.id === id);
@@ -204,13 +212,13 @@ async function redefinirGeometrie(id) {
   z.surface_km2 = Math.round(Geo.aireKm2(z.polygone) * 1000) / 1000 || 0.001;
   journal('info', `Zone « ${z.nom} » : géométrie redéfinie (${fr(z.surface_km2, 2)} km²).`);
   apresModification();
-  ongletsDocs.choisir('carte'); setTimeout(() => etat.carte.zoomZone(id), 50);
+  montrerDoc('carte'); setTimeout(() => etat.carte.zoomZone(id), 50);
 }
 function nouvelleZoneSaisie() { if (aProjet()) ajouterZone({}); }
 function dessinerZone(mode, attente = null) {
   if (!aProjet()) return;
   etat.attente = attente;
-  ongletsDocs.choisir('carte');
+  montrerDoc('carte');
   etat.carte.init();
   etat.carte.demarrer(mode);
 }
@@ -254,7 +262,7 @@ async function modifierHypotheses() {
   const h2 = await D.dialogueHypotheses(etat.projet.hypotheses, etat.config);
   if (!h2) return;
   Object.assign(etat.projet.hypotheses, h2);
-  journal('info', 'Hypothèses du projet modifiées.');
+  journal('info', 'Paramètres radio du projet modifiés.');
   apresModification();
 }
 
@@ -356,7 +364,7 @@ function rendreArbre() {
     { cle: 'zones', type: 'zones', libelle: 'Zones d\'étude', ico: 'carte', badge: String(p.zones.length), enfants: p.zones.map((z) => ({
       cle: 'z' + z.id, type: 'zone', id: z.id, libelle: z.nom, couleur: etat.config.morphologies[z.morphologie].couleur,
       badge: z.erreur ? '!' : z.resultat ? entier(z.resultat.n_final) : '…', titre: `${etat.config.morphologies[z.morphologie].libelle} · ${fr(z.surface_km2, 2)} km²` })) },
-    { cle: 'hyp', type: 'hypotheses', libelle: 'Hypothèses', ico: 'reglages' },
+    { cle: 'hyp', type: 'hypotheses', libelle: 'Paramètres radio', ico: 'reglages' },
     { cle: 'resultats', type: 'resultats', libelle: 'Résultats', ico: 'graphique', badge: total ? entier(total.n_final) : null, enfants: [
       { cle: 'r-synthese', type: 'res', id: 'resultats', libelle: 'Synthèse par zone', ico: 'graphique' },
       { cle: 'r-sites', type: 'res', id: 'sites', libelle: 'Sites', ico: 'site', badge: nSites ? entier(nSites) : null },
@@ -384,7 +392,7 @@ function menuNoeud(x, y, type, id) {
     menuContextuel(x, y, [
       { label: 'Propriétés…', key: 'Alt+Entrée', action: () => proprietesZone(id) },
       { label: 'Redéfinir la géométrie…', action: () => redefinirGeometrie(id) },
-      { label: 'Zoom sur la zone', disabled: !(etat.projet.zones.find((z) => z.id === id) || {}).polygone, action: () => { ongletsDocs.choisir('carte'); etat.carte.zoomZone(id); } },
+      { label: 'Zoom sur la zone', disabled: !(etat.projet.zones.find((z) => z.id === id) || {}).polygone, action: () => { montrerDoc('carte'); etat.carte.zoomZone(id); } },
       { label: 'Calculer', key: 'F5', action: () => calculerTout('manuel') }, sep,
       { label: 'Renommer', key: 'F2', action: () => renommer(id) }, { label: 'Dupliquer', action: () => dupliquerZone(id) },
       { label: 'Supprimer', key: 'Suppr', action: () => supprimerZone(id) }]);
@@ -393,7 +401,7 @@ function menuNoeud(x, y, type, id) {
       { label: 'Dessiner un polygone', action: () => dessinerZone('poly') }, { label: 'Dessiner un rectangle', action: () => dessinerZone('rect') },
       { label: 'Définir avec précision…', action: definirZonePrecise }, { label: 'Saisir une surface…', action: nouvelleZoneSaisie }]);
   } else if (type === 'hypotheses') {
-    menuContextuel(x, y, [{ label: 'Modifier les hypothèses…', action: modifierHypotheses }]);
+    menuContextuel(x, y, [{ label: 'Modifier les paramètres radio…', action: modifierHypotheses }]);
   } else if (type === 'projet') {
     menuContextuel(x, y, [{ label: 'Renommer le projet', key: 'F2', action: () => renommer(null) }, { label: 'Enregistrer', key: 'Ctrl+S', action: () => enregistrer(false) },
       { label: 'Fermer le projet', action: fermerProjet }]);
@@ -402,14 +410,14 @@ function menuNoeud(x, y, type, id) {
 
 /* ----- Accueil ----- */
 function rendreAccueil() {
-  const c = vider($('#accueil'));
+  const c = vider(noeudAccueil);
   const recents = Projet.Recents.liste();
   const carte = (ico, titre, texte, f) => h('button', { class: 'accueil-carte', type: 'button', onclick: f }, icone(ico, 26), h('strong', null, titre), h('span', null, texte));
   c.append(h('div', { class: 'accueil-contenu' },
     h('h1', null, 'Dimensionnement LTE'),
     h('p', { class: 'accueil-sous' }, 'Combien de sites, quelle capacité, quel spectre : du bilan de liaison au rapport.'),
     h('div', { class: 'accueil-cartes' },
-      carte('nouveau', 'Nouveau projet', 'Définir des zones d\'étude et des hypothèses.', nouveauProjet),
+      carte('nouveau', 'Nouveau projet', 'Définir des zones d\'étude et les paramètres radio.', nouveauProjet),
       carte('ouvrir', 'Ouvrir un projet', 'Reprendre un fichier .lte.json.', ouvrirDepuisFichier),
       carte('graphique', 'Exemple du cours', '50 km², 50 000 abonnés : 201 sites attendus.', ouvrirExemple)),
     h('h2', null, 'Projets récents'),
@@ -440,7 +448,7 @@ function rendreTables() {
   const liste = filtre.value === 'toutes' ? etat.listeSites : (etat.sites[filtre.value] || []);
   barre.append(filtre, h('span', { class: 'discret' }, `${entier(liste.length)} site(s) · positions indicatives`),
     h('span', { class: 'espace' }), h('button', { class: 'btn petit', type: 'button', disabled: !liste.length, onclick: exporterSites }, icone('telecharger', 14), 'Exporter CSV'));
-  cont.append(barre, T.tableSites(liste, (id) => { ongletsDocs.choisir('carte'); etat.carte.zoomSite(id); }));
+  cont.append(barre, T.tableSites(liste, (id) => { montrerDoc('carte'); etat.carte.zoomSite(id); }));
   ongletsTables.badge('sites', etat.listeSites.length || null);
   ongletsTables.badge('resultats', p.total ? entier(p.total.n_final) : null);
   // détail
@@ -486,7 +494,21 @@ async function rapportPdf() {
 function basculerPanneau(id) {
   const el = $('#' + id); el.hidden = !el.hidden;
   const sep = $('#sep-' + id); if (sep) sep.hidden = el.hidden;
+  if (id === 'explorateur') {
+    $('#rail-explorateur').hidden = !el.hidden;
+    try { localStorage.setItem('lte.explorateur.ferme', el.hidden ? '1' : '0'); } catch { /* ignoré */ }
+  }
   window.dispatchEvent(new Event('resize'));
+  setTimeout(() => { if (etat.carte) etat.carte.invalider(); }, 50);
+}
+function initExplorateurRepliable() {
+  const replier = $('#btn-replier-explorateur'), rail = $('#rail-explorateur');
+  replier.append(icone('gauche', 14)); rail.append(icone('droite', 14));
+  replier.addEventListener('click', () => basculerPanneau('explorateur'));
+  rail.addEventListener('click', () => basculerPanneau('explorateur'));
+  let ferme = false;
+  try { ferme = localStorage.getItem('lte.explorateur.ferme') === '1'; } catch { /* ignoré */ }
+  if (ferme) basculerPanneau('explorateur');
 }
 function basculerTheme() {
   const sombre = document.documentElement.dataset.theme !== 'sombre';
@@ -502,6 +524,8 @@ function appliquerLangue(l) {
 }
 function reinitialiserDisposition() {
   ['explorateur', 'tables', 'evenements'].forEach((id) => { $('#' + id).style.width = ''; $('#' + id).style.height = ''; $('#' + id).hidden = false; const s = $('#sep-' + id); if (s) s.hidden = false; });
+  $('#rail-explorateur').hidden = true;
+  try { localStorage.setItem('lte.explorateur.ferme', '0'); } catch { /* ignoré */ }
   Object.keys(localStorage).filter((k) => k.startsWith('lte.dim.')).forEach((k) => localStorage.removeItem(k));
   window.dispatchEvent(new Event('resize'));
 }
@@ -531,13 +555,13 @@ function definirMenus() {
       { label: 'Supprimer la zone', key: 'Suppr', disabled: () => !zoneSelectionnee(), action: () => supprimerZone(etat.selection.id) },
     ] },
     { label: 'Affichage', items: [
-      { label: 'Explorateur', checked: () => !$('#explorateur').hidden, action: () => basculerPanneau('explorateur') },
+      { label: 'Explorateur', key: 'Ctrl+B', checked: () => !$('#explorateur').hidden, action: () => basculerPanneau('explorateur') },
       { label: 'Tableaux', checked: () => !$('#tables').hidden, action: () => basculerPanneau('tables') },
       { label: 'Événements', checked: () => !$('#evenements').hidden, action: () => basculerPanneau('evenements') },
       { sep: true },
-      { label: 'Accueil', action: () => ongletsDocs.choisir('accueil') },
-      { label: 'Carte', disabled: () => !aProjet(), action: () => ongletsDocs.choisir('carte') },
-      { label: 'Fond de carte : satellite', disabled: () => !aProjet(), checked: () => etat.carte && etat.carte.fond === 'sat', action: () => { ongletsDocs.choisir('carte'); etat.carte.choisirFond(etat.carte.fond === 'sat' ? 'plan' : 'sat'); } },
+      { label: 'Accueil', checked: () => ongletsDocs.actif === 'accueil', action: () => montrerDoc('accueil') },
+      { label: 'Carte', disabled: () => !aProjet(), checked: () => ongletsDocs.actif === 'carte', action: () => montrerDoc('carte') },
+      { label: 'Fond de carte : satellite', disabled: () => !aProjet(), checked: () => etat.carte && etat.carte.fond === 'sat', action: () => { montrerDoc('carte'); etat.carte.choisirFond(etat.carte.fond === 'sat' ? 'plan' : 'sat'); } },
       { sep: true },
       { label: 'Langue', sousmenu: [
         { label: 'Français', checked: () => langueActive() === 'fr', action: () => appliquerLangue('fr') },
@@ -551,7 +575,7 @@ function definirMenus() {
         { label: 'Dessiner un rectangle', action: () => dessinerZone('rect') },
         { label: 'Définir avec précision…', aide: 'Lieu, coordonnées, cercle, sommets ou fichier GeoJSON / KML', action: definirZonePrecise },
         { label: 'Saisir une surface…', action: nouvelleZoneSaisie }] },
-      { label: 'Hypothèses du projet…', disabled: () => !aProjet(), action: modifierHypotheses },
+      { label: 'Paramètres radio du projet…', disabled: () => !aProjet(), action: modifierHypotheses },
       { sep: true },
       { label: 'Calculer tout', key: 'F5', disabled: () => !aProjet(), action: () => calculerTout('manuel') },
       { sep: true },
@@ -581,7 +605,7 @@ function construireBarreOutils() {
     sep(), b('polygone', 'Dessiner une zone (polygone)', () => dessinerZone('poly'), { requiert: 'projet' }), b('rectangle', 'Dessiner une zone (rectangle)', () => dessinerZone('rect'), { requiert: 'projet' }),
     b('etendue', 'Définir une zone avec précision : lieu, coordonnées, fichier', definirZonePrecise, { requiert: 'projet', libelle: 'Zone précise' }),
     b('modifier', 'Saisir une surface', nouvelleZoneSaisie, { requiert: 'projet', libelle: 'Zone saisie' }), sep(),
-    b('reglages', 'Hypothèses du projet', modifierHypotheses, { requiert: 'projet', libelle: 'Hypothèses' }),
+    b('reglages', 'Paramètres radio du projet', modifierHypotheses, { requiert: 'projet', libelle: 'Paramètres radio' }),
     b('calculer', 'Calculer tout (F5)', () => calculerTout('manuel'), { requiert: 'projet', primaire: true, libelle: 'Calculer' }), sep(),
     b('graphique', 'Graphiques d\'analyse de la zone', graphiques, { requiert: 'zone', libelle: 'Graphiques' }),
     b('pdf', 'Rapport PDF de la zone', rapportPdf, { requiert: 'zone', libelle: 'Rapport PDF' }),
@@ -597,6 +621,7 @@ function brancherClavier() {
     const ctrl = e.ctrlKey || e.metaKey;
     if (ctrl && e.key.toLowerCase() === 's') { e.preventDefault(); enregistrer(e.shiftKey); }
     else if (ctrl && e.key.toLowerCase() === 'o') { e.preventDefault(); ouvrirDepuisFichier(); }
+    else if (ctrl && e.key.toLowerCase() === 'b') { e.preventDefault(); basculerPanneau('explorateur'); }
     else if (e.key === 'F5') { e.preventDefault(); calculerTout('manuel'); }
     else if (e.key === 'Escape' && etat.carte && etat.carte.enDessin) { etat.carte.annuler(); etat.attente = null; statut('Dessin annulé.'); }
     else if (e.key === 'Enter' && etat.carte && etat.carte.mode === 'poly' && !champ) etat.carte.terminerPolygone();
@@ -621,12 +646,14 @@ async function init() {
   separateur($('#sep-explorateur'), $('#explorateur'), { dir: 'v', min: 160, max: 600, cle: 'explorateur' });
   separateur($('#sep-tables'), $('#tables'), { dir: 'h', min: 90, max: 700, cle: 'tables' });
   separateur($('#sep-evenements'), $('#evenements'), { dir: 'h', min: 50, max: 400, cle: 'evenements' });
+  initExplorateurRepliable();
 
   conteneurCarte = h('div', { class: 'carte-conteneur' });
   ongletsDocs = new Onglets($('#docs'), { surChangement: (id) => {
     if (id === 'carte' && etat.carte) { etat.carte.init(); rendreCarte(); setTimeout(() => etat.carte.invalider(), 50); }
   } });
-  ongletsDocs.ajouter('accueil', 'Accueil', h('div', { id: 'accueil', class: 'accueil' }));
+  noeudAccueil = h('div', { id: 'accueil', class: 'accueil' });
+  ongletsDocs.ajouter('accueil', 'Accueil', noeudAccueil, { fermable: true });
   etat.carte = new Carte(conteneurCarte, {
     couleur: (z) => etat.config.morphologies[z.morphologie].couleur,
     surZoneDessinee: (ll) => { const a = etat.attente; etat.attente = null; ajouterZone({ polygone: ll, ...(a || {}) }, { sansDialogue: !!a }); },

@@ -14,15 +14,16 @@ Sous Windows, `py server.py` fonctionne aussi.
 
 ## Utilisation
 
-1. **Accueil** : Nouveau projet, Ouvrir un fichier `.lte.json`, ou Exemple du cours (50 km2, 50 000 abonnés : 201 sites).
+1. **Accueil** : Nouveau projet (assistant en deux étapes : on choisit le mode de définition de la zone, puis on saisit ses valeurs), Ouvrir un fichier `.lte.json`, ou Exemple du cours (50 km2, 50 000 abonnés : 201 sites).
 2. **Zones d'étude** : dessinez un polygone ou un rectangle sur la carte, ou saisissez une surface. Chaque zone a sa morphologie
    (dense urbain, urbain, suburbain, rural) qui règle la marge de pénétration, la correction de ville et le modèle de propagation.
-3. **Hypothèses** : paramètres radio communs à toutes les zones (fréquence, bande, bilan de liaison, capacité, débits cibles).
+3. **Paramètres radio** (anciennement « Hypothèses ») : paramètres radio communs à toutes les zones (fréquence, bande, bilan de liaison, capacité, débits cibles).
 4. **Résultats** : chaque zone est dimensionnée séparément, puis les sites sont additionnés. Onglets Résultats, Sites,
    Bilan de liaison, Couverture, Capacité. Le journal Événements garde la trace des calculs et des avertissements.
 5. **Export** : table des sites (CSV), rapport PDF et graphiques d'analyse de la zone sélectionnée, projet (`.lte.json`).
 
-Raccourcis : Ctrl+O ouvrir, Ctrl+S enregistrer, F5 calculer, F2 renommer, Suppr supprimer la zone, Alt+Entrée propriétés.
+Les onglets Accueil et Carte se ferment (croix) et se rouvrent par le menu Affichage ; l'explorateur se replie avec la flèche ou Ctrl+B.
+Raccourcis : Ctrl+B explorateur, Ctrl+O ouvrir, Ctrl+S enregistrer, F5 calculer, F2 renommer, Suppr supprimer la zone, Alt+Entrée propriétés.
 
 ## Structure
 

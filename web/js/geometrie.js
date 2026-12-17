@@ -353,8 +353,8 @@ function paneLieu(majApercu) {
 }
 
 /* Panneau à onglets partagé par la boîte « zone précise » et l'assistant « nouveau projet ». */
-export function construirePanneau({ avecDessin = false, avecSurface = false, avecPlusTard = false, onglet = 'lieu' } = {}) {
-  const racine = h('div', { class: 'geo-panneau' });
+export function construirePanneau({ avecDessin = false, avecSurface = false, avecPlusTard = false, onglet = 'lieu', sansOnglets = false } = {}) {
+  const racine = h('div', { class: 'geo-panneau' + (sansOnglets ? ' sans-onglets' : '') });
   const onglets = new Onglets(racine);
   const apercu = h('div', { class: 'geo-apercu' });
   const panes = {};
