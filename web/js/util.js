@@ -1,4 +1,5 @@
 /* Utilitaires partagés : DOM, formats, icônes, fichiers. */
+import { locale } from './i18n.js';
 
 export const $ = (sel, racine = document) => racine.querySelector(sel);
 export const $$ = (sel, racine = document) => Array.from(racine.querySelectorAll(sel));
@@ -30,9 +31,9 @@ export function vider(n) { while (n.firstChild) n.removeChild(n.firstChild); ret
 
 export function fr(x, n = 2) {
   if (x === null || x === undefined || !isFinite(x)) return '-';
-  return Number(x).toLocaleString('fr-FR', { minimumFractionDigits: n, maximumFractionDigits: n });
+  return Number(x).toLocaleString(locale(), { minimumFractionDigits: n, maximumFractionDigits: n });
 }
-export const entier = (x) => (x === null || x === undefined ? '-' : Number(x).toLocaleString('fr-FR', { maximumFractionDigits: 0 }));
+export const entier = (x) => (x === null || x === undefined ? '-' : Number(x).toLocaleString(locale(), { maximumFractionDigits: 0 }));
 
 let compteur = 0;
 export const uid = (prefixe = 'id') => `${prefixe}${Date.now().toString(36)}${(compteur++).toString(36)}`;
@@ -81,6 +82,7 @@ const TRACES = {
   etendue: 'M4 9V4h5 M20 9V4h-5 M4 15v5h5 M20 15v5h-5',
   dossier: 'M3 7a2 2 0 0 1 2-2h4l2 2h8a2 2 0 0 1 2 2v8a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2z',
   site: 'M12 20v-9 M7 6a7 7 0 0 1 10 0 M9.5 8.5a3.5 3.5 0 0 1 5 0 M12 11a1 1 0 1 0 0-.01',
+  langue: 'M12 3a9 9 0 1 0 0 18 9 9 0 0 0 0-18z M3 12h18 M12 3c3 3 3 15 0 18 M12 3c-3 3-3 15 0 18',
   rouage: 'M12 9a3 3 0 1 0 0 6 3 3 0 0 0 0-6z M19 12l2-1-1-3-2 .5-1.5-1.5.5-2-3-1-1 2h-2l-1-2-3 1 .5 2L6 8.5 4 8l-1 3 2 1v2l-2 1 1 3 2-.5 1.5 1.5-.5 2 3 1 1-2h2l1 2 3-1-.5-2 1.5-1.5 2 .5 1-3-2-1z',
 };
 export function icone(nom, taille = 16) {

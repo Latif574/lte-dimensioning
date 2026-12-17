@@ -3,6 +3,7 @@ import { h, icone, vider, $, $$ } from './util.js';
 
 /* ---------- Menus ---------- */
 let menuOuvert = null;   // { fermer }
+let ecouteursMenus = false;
 
 export function fermerMenus() { if (menuOuvert) { menuOuvert.fermer(); menuOuvert = null; } }
 
@@ -64,9 +65,12 @@ export function barreMenus(conteneur, menus) {
     boutons.push(b);
     conteneur.append(b);
   });
-  document.addEventListener('mousedown', (e) => { if (menuOuvert && !e.target.closest('.menu-bouton, .menu-contextuel')) fermerMenus(); });
-  document.addEventListener('keydown', (e) => { if (e.key === 'Escape') fermerMenus(); });
-  window.addEventListener('blur', fermerMenus);
+  if (!ecouteursMenus) {
+    ecouteursMenus = true;
+    document.addEventListener('mousedown', (e) => { if (menuOuvert && !e.target.closest('.menu-bouton, .menu-contextuel')) fermerMenus(); });
+    document.addEventListener('keydown', (e) => { if (e.key === 'Escape') fermerMenus(); });
+    window.addEventListener('blur', fermerMenus);
+  }
 }
 
 export function menuContextuel(x, y, items) {
@@ -102,7 +106,7 @@ export function modale({ titre, contenu, boutons = [], large = false, surFermetu
     const dernier = $$('.modale-fond').pop();
     if (dernier !== fond) return;
     if (e.key === 'Escape') { e.stopPropagation(); fermer(undefined); }
-    else if (e.key === 'Enter' && e.target.tagName !== 'TEXTAREA' && e.target.tagName !== 'BUTTON') {
+    else if (e.key === 'Enter' && e.target.tagName !== 'TEXTAREA' && e.target.tagName !== 'BUTTON' && !e.target.dataset.pasEntree) {
       const ok = $('[data-role=ok]', fenetre);
       if (ok) { e.preventDefault(); ok.click(); }
     }

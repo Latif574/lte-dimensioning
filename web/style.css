@@ -3,11 +3,13 @@
   --fond: #e6ebf1; --panneau: #ffffff; --panneau2: #f2f5f9; --texte: #1b2633; --discret: #647385; --bordure: #c7d1dc;
   --accent: #1f5fa8; --accent-fort: #174a85; --accent-doux: #dbe8f7; --survol: #eaf1f9;
   --danger: #b42318; --avert: #9a6700; --ok: #1a7f37; --limite: #fff1c2; --ombre: 0 6px 24px rgba(15, 30, 50, .22);
+  --sur-accent: #ffffff; color-scheme: light;
 }
 [data-theme="sombre"] {
   --fond: #12161b; --panneau: #1a2027; --panneau2: #212932; --texte: #e3e9f0; --discret: #96a3b3; --bordure: #34404d;
   --accent: #5aa2ee; --accent-fort: #7bb6f6; --accent-doux: #243a52; --survol: #25303c;
   --danger: #ff8a80; --avert: #f0c24b; --ok: #62d07f; --limite: #4a3f12; --ombre: 0 6px 24px rgba(0, 0, 0, .6);
+  --sur-accent: #0b1520; color-scheme: dark;
 }
 * { box-sizing: border-box; }
 html, body { height: 100%; margin: 0; }
@@ -15,6 +17,7 @@ body { font: 13px/1.4 system-ui, "Segoe UI", Roboto, Arial, sans-serif; color: v
 body.redimension-v { cursor: col-resize; user-select: none; }
 body.redimension-h { cursor: row-resize; user-select: none; }
 button, input, select, textarea { font: inherit; color: inherit; }
+select option, select optgroup { background: var(--panneau); color: var(--texte); }
 [hidden] { display: none !important; }
 .discret { color: var(--discret); }
 .espace { flex: 1; }
@@ -28,14 +31,15 @@ button, input, select, textarea { font: inherit; color: inherit; }
 #menubar { display: flex; background: var(--panneau); border-bottom: 1px solid var(--bordure); padding: 0 6px; user-select: none; position: relative; z-index: 3000; }
 .menu-bouton { position: relative; padding: 5px 11px; cursor: default; border-radius: 4px; margin: 2px 0; }
 .menu-bouton:hover, .menu-bouton.ouvert { background: var(--accent-doux); }
-.menu-liste { position: absolute; top: 100%; left: 0; min-width: 270px; background: var(--panneau); border: 1px solid var(--bordure); border-radius: 6px; box-shadow: var(--ombre); padding: 4px; z-index: 4000; }
+.menu-liste { color: var(--texte); position: absolute; top: 100%; left: 0; min-width: 270px; background: var(--panneau); border: 1px solid var(--bordure); border-radius: 6px; box-shadow: var(--ombre); padding: 4px; z-index: 4000; }
 .menu-item { position: relative; display: grid; grid-template-columns: 18px 1fr auto; gap: 6px; align-items: center; padding: 5px 8px; border-radius: 4px; cursor: default; white-space: nowrap; }
-.menu-item:hover { background: var(--accent); color: #fff; }
+.menu-item:hover { background: var(--accent); color: var(--sur-accent); }
+.menu-item:hover .menu-raccourci { color: inherit; opacity: .85; }
 .menu-item.desactive { opacity: .45; pointer-events: auto; }
 .menu-item.desactive:hover { background: transparent; color: inherit; }
 .menu-raccourci { color: var(--discret); font-size: 11.5px; padding-left: 18px; }
-.menu-item:hover .menu-raccourci { color: #dce9f8; }
-.menu-item.desactive:hover .menu-raccourci { color: var(--discret); }
+.menu-item:hover > .menu-raccourci { color: #dce9f8; }
+.menu-item.desactive:hover > .menu-raccourci { color: var(--discret); }
 .menu-sep { height: 1px; background: var(--bordure); margin: 4px 6px; }
 .menu-liste .sous { display: none; top: -5px; left: 100%; }
 .menu-item.a-sousmenu:hover > .sous { display: block; }
@@ -47,7 +51,7 @@ button, input, select, textarea { font: inherit; color: inherit; }
 .tb-btn { display: inline-flex; align-items: center; gap: 6px; padding: 5px 9px; border: 1px solid transparent; border-radius: 5px; background: transparent; cursor: pointer; }
 .tb-btn:hover:not(:disabled) { background: var(--survol); border-color: var(--bordure); }
 .tb-btn:disabled { opacity: .4; cursor: default; }
-.tb-btn.primaire { background: var(--accent); color: #fff; }
+.tb-btn.primaire { background: var(--accent); color: var(--sur-accent); }
 .tb-btn.primaire:hover:not(:disabled) { background: var(--accent-fort); border-color: var(--accent-fort); }
 .tb-sep { width: 1px; height: 22px; background: var(--bordure); margin: 0 6px; }
 
@@ -93,7 +97,7 @@ button, input, select, textarea { font: inherit; color: inherit; }
 .btn { padding: 5px 13px; border: 1px solid var(--bordure); border-radius: 5px; background: var(--panneau); cursor: pointer; display: inline-flex; align-items: center; gap: 6px; }
 .btn:hover:not(:disabled) { background: var(--survol); border-color: var(--accent); }
 .btn:disabled { opacity: .45; cursor: default; }
-.btn.primaire { background: var(--accent); border-color: var(--accent); color: #fff; }
+.btn.primaire { background: var(--accent); border-color: var(--accent); color: var(--sur-accent); }
 .btn.primaire:hover:not(:disabled) { background: var(--accent-fort); }
 .btn.petit { padding: 2px 9px; font-size: 12px; }
 .lien { background: none; border: 0; padding: 0; color: var(--accent); cursor: pointer; text-decoration: underline; text-underline-offset: 2px; }
@@ -199,3 +203,20 @@ table.evenements td:last-child { white-space: normal; }
 .aide-deux { display: grid; grid-template-columns: 1fr 1fr; gap: 20px; }
 .aide ul, .aide ol { padding-left: 20px; line-height: 1.7; }
 .erreur-demarrage { padding: 40px; max-width: 560px; margin: 60px auto; }
+
+/* ---------- Définition précise d'une zone ---------- */
+.geo-panneau { border: 1px solid var(--bordure); border-radius: 6px; overflow: hidden; display: flex; flex-direction: column; }
+.geo-panneau .onglets-corps { min-height: 250px; max-height: 330px; overflow: auto; }
+.geo-pane { padding: 12px 14px; display: grid; gap: 9px; align-content: start; }
+.geo-pane p { margin: 0; }
+.geo-sommets { width: 100%; font-family: ui-monospace, Consolas, monospace; font-size: 12.5px; padding: 8px; border: 1px solid var(--bordure); border-radius: 5px; background: var(--panneau); resize: vertical; }
+.geo-apercu { padding: 6px 14px; border-top: 1px solid var(--bordure); background: var(--panneau2); color: var(--discret); min-height: 30px; }
+.geo-apercu.erreur, .geo-etat.erreur { color: var(--danger); font-weight: 600; }
+.geo-recherche { display: flex; gap: 8px; }
+.geo-lieux { display: grid; gap: 4px; max-height: 190px; overflow: auto; }
+.geo-lieu { display: flex; gap: 8px; align-items: flex-start; padding: 6px 8px; border: 1px solid var(--bordure); border-radius: 5px; cursor: pointer; }
+.geo-lieu:hover { background: var(--survol); }
+.geo-lieu.sans { opacity: .55; cursor: default; }
+.geo-lieu-plein { display: block; font-size: 11.5px; }
+.assistant h4 { margin: 14px 0 6px; font-size: 12px; text-transform: uppercase; letter-spacing: .05em; color: var(--discret); }
+.assistant h4:first-of-type { margin-top: 12px; }

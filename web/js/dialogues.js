@@ -1,6 +1,7 @@
 /* Boîtes de dialogue métier : propriétés de zone, hypothèses du projet, graphiques, aide. */
 import { h, fr, entier, vider, icone } from './util.js';
 import { modale, Onglets } from './ui.js';
+import { tr } from './i18n.js';
 
 const champ = (k, l, u, o = {}) => ({ k, l, u, ...o });
 
@@ -158,15 +159,15 @@ export function dialogueGraphiques(g, nomZone) {
   modale({ titre: `Graphiques d'analyse · ${nomZone}`, large: true, contenu: h('div', { class: 'graphiques' }, c1, c2, c3), boutons: [{ label: 'Fermer', primaire: true }] });
   requestAnimationFrame(() => {
     const C = window.Charts;
-    C.draw(c1, { titre: 'Rayon de cellule selon le MAPL', xlabel: 'MAPL (dB)', ylabel: 'Rayon (km)', kind: 'line',
+    C.draw(c1, { titre: tr('Rayon de cellule selon le MAPL'), xlabel: tr('MAPL (dB)'), ylabel: tr('Rayon (km)'), kind: 'line',
       series: [{ color: '#1F4E79', x: g.rayon_mapl.x, y: g.rayon_mapl.y }], vline: { x: g.rayon_mapl.mapl, label: 'MAPL = ' + fr(g.rayon_mapl.mapl) + ' dB' } });
-    C.draw(c2, { titre: 'Sites (couverture) selon la marge de pénétration', xlabel: 'Marge de pénétration (dB)', ylabel: 'Sites', kind: 'bar',
+    C.draw(c2, { titre: tr('Sites (couverture) selon la marge de pénétration'), xlabel: tr('Marge de pénétration (dB)'), ylabel: tr('Sites'), kind: 'bar',
       cats: g.penetration.x, values: g.penetration.y, surligne: g.penetration.x.indexOf(g.penetration.actuelle) });
-    C.draw(c3, { titre: 'Sites selon le nombre d\'abonnés', xlabel: 'Nombre d\'abonnés', ylabel: 'Sites', kind: 'line',
-      series: [{ label: 'Couverture', color: '#1f77b4', x: g.abonnes.x, y: g.abonnes.couverture },
-        { label: 'Capacité', color: '#ff7f0e', x: g.abonnes.x, y: g.abonnes.capacite },
-        { label: 'Résultat = max', color: '#111', dash: true, x: g.abonnes.x, y: g.abonnes.final }],
-      vline: { x: g.abonnes.seuil, label: 'Bascule : ' + entier(g.abonnes.seuil) + ' abonnés', color: '#555' } });
+    C.draw(c3, { titre: tr('Sites selon le nombre d\'abonnés'), xlabel: tr('Nombre d\'abonnés'), ylabel: tr('Sites'), kind: 'line',
+      series: [{ label: tr('Couverture'), color: '#1f77b4', x: g.abonnes.x, y: g.abonnes.couverture },
+        { label: tr('Capacité'), color: '#ff7f0e', x: g.abonnes.x, y: g.abonnes.capacite },
+        { label: tr('Résultat = max'), color: '#111', dash: true, x: g.abonnes.x, y: g.abonnes.final }],
+      vline: { x: g.abonnes.seuil, label: tr('Bascule : ' + entier(g.abonnes.seuil) + ' abonnés'), color: '#555' } });
   });
 }
 
