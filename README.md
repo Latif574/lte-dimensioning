@@ -63,6 +63,15 @@ La position des sites est indicative (réseau hexagonal) : l'outil se place en a
 Les sites d'un projet sont la somme des sites de chaque zone : le total peut dépasser de quelques sites un calcul unique
 sur la surface totale, car chaque zone arrondit vers le haut.
 
+## Coûts, fréquences et cas du TD
+
+- **Coûts** (onglet Coûts, `src/couts.py`) : CAPEX (base du site, secteurs, génie civil, transmission, licence de spectre) et OPEX annuel
+  (loyer, énergie, transmission, maintenance) en k€, coût total sur l'horizon choisi, par site et par abonné. Les prix sont des hypothèses de travail.
+- **Répartition des fréquences** (onglet Fréquences, `src/frequences.py`) : spectre requis K x bande d'un canal pour le motif choisi, distance de
+  réutilisation D/R = racine(3K), C/I indicatif et comparaison des motifs 1, 3, 4, 7, 9, 12. Ce n'est pas une affectation cellule par cellule.
+- **Cas de validation du TD** (menu Dimensionnement, `src/validation_td.py`, `src/erlang.py`) : bilans de liaison de la partie 1 comparés au corrigé,
+  exercices d'Erlang B de la partie 2 recalculés et contrôlés sur la table d'Erlang de l'annexe. Les exercices 7 à 9 ne sont pas traités.
+
 ## Prévu ensuite
 
-Qualité de service, coûts, répartition des fréquences, rapport PDF et Excel du projet entier.
+Qualité de service, rapport PDF et Excel du projet entier, annuler/rétablir.

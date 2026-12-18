@@ -116,3 +116,47 @@ export function tableCapacite(r) {
     { total: true, cells: ['Sites - capacité', 'max(DL ; UL)', `max(${r.n_cap_dl} ; ${r.n_cap_ul})`, N(String(r.n_cap))] },
   ]);
 }
+
+/* ---------- Coûts ---------- */
+const kEur = (x, n = 1) => fr(x, n) + ' k€';
+
+export function tableCouts(c, zones) {
+  if (!c) return message('Aucun calcul : les coûts se calculent à partir du nombre de sites.');
+  if (c.erreur) return message(c.erreur, { icon: 'alerte' });
+  const lignes = c.lignes.map((l) => ({ cells: [l.poste, N(l.unitaire_k === null ? fr(l.quantite, 1) + ' %' : fr(l.quantite, l.quantite % 1 ? 1 : 0)), N(l.unitaire_k === null ? '' : fr(l.unitaire_k, 1)), N(fr(l.total_k, 1))] }));
+  lignes.push({ total: true, cells: ['CAPEX total', '', '', N(kEur(c.capex_k))] });
+  lignes.push({ total: true, cells: ['OPEX annuel', '', '', N(kEur(c.opex_an_k))] });
+  lignes.push({ total: true, cells: [`Coût total sur ${c.horizon_ans} an(s)`, '', 'CAPEX + horizon x OPEX', N(kEur(c.total_horizon_k))] });
+  const resume = grille(['Indicateur', { t: 'Valeur', num: true }], [
+    { cells: ['Sites', N(entier(c.n_sites))] },
+    { cells: ['CAPEX par site (licence exclue)', N(kEur(c.cout_site_k))] },
+    { cells: ['Coût total par site', N(kEur(c.cout_par_site_k))] },
+    { cells: ['Coût total par abonné', N(fr(c.cout_par_abonne_eur, 0) + ' €')] },
+  ]);
+  const parZone = c.zones.length > 1 ? grille(['Zone d\'étude', { t: 'Sites', num: true }, { t: 'CAPEX', num: true }, { t: 'OPEX annuel', num: true }],
+    c.zones.map((z) => ({ cells: [(zones.find((x) => x.id === z.id) || { nom: z.id }).nom, N(entier(z.n_sites)), N(kEur(z.capex_k)), N(kEur(z.opex_an_k))] }))) : null;
+  return h('div', null,
+    grille(['Poste', { t: 'Quantité', num: true }, { t: 'Prix unitaire (k€)', num: true }, { t: 'Total (k€)', num: true }], lignes),
+    resume, parZone,
+    h('p', { class: 'note-table' }, 'Prix unitaires : hypothèses de travail modifiables. La licence est comptée une fois pour le projet.'));
+}
+
+/* ---------- Répartition des fréquences ---------- */
+export function tableFrequences(f) {
+  if (!f) return message('Aucun calcul : la répartition des fréquences dépend du nombre de sites.');
+  if (f.erreur) return message(f.erreur, { icon: 'alerte' });
+  const resume = grille(['Grandeur', { t: 'Valeur', num: true }], [
+    { cells: ['Cellules à porter (sites x secteurs)', N(entier(f.n_cellules))] },
+    { cells: ['Bande d\'un canal', N(fr(f.bande_canal_mhz, 1) + ' MHz')] },
+    { cells: ['Spectre disponible', N(fr(f.bande_totale_mhz, 1) + ' MHz')] },
+    { cells: ['Motif de réutilisation K', N(String(f.motif))] },
+    { cells: ['Spectre requis (K x bande d\'un canal)', N(fr(f.bande_requise_mhz, 1) + ' MHz')] },
+    { total: true, cells: [f.faisable ? 'Spectre suffisant' : 'Spectre insuffisant', N((f.marge_spectre_mhz >= 0 ? '+' : '') + fr(f.marge_spectre_mhz, 1) + ' MHz', !f.faisable)] },
+  ]);
+  const options = grille(['Motif K', { t: 'Spectre requis', num: true }, { t: 'Distance D/R', num: true }, { t: 'C/I indicatif', num: true }, { t: 'Cellules par groupe', num: true }, 'Spectre', 'C/I ≥ SINR moyen'],
+    f.options.map((o) => ({ classe: o.choisi ? 'choisie' : '', cells: [String(o.motif), N(fr(o.bande_requise_mhz, 1) + ' MHz'), N(fr(o.d_sur_r, 2)), N(fr(o.ci_db, 1) + ' dB'),
+      N(entier(o.cellules_par_groupe)), o.faisable ? '✓ suffisant' : '✗ insuffisant', o.ci_suffisant ? '✓' : '✗'] })));
+  return h('div', null, resume, options,
+    h('p', { class: 'note-table' }, `D/R = √(3K). C/I indicatif = (D/R)^n / 6 avec n = ${fr(f.exposant, 2)} (pente du modèle de propagation) et 6 interférents de première couronne ; `
+      + `comparé au SINR moyen supposé (${fr(f.sinr_moyen_db, 1)} dB). En LTE, le motif 1 est courant : l'interférence est gérée par la planification fine (hors périmètre de cet outil).`));
+}

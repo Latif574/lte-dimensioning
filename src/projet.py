@@ -3,7 +3,9 @@
 Chaque zone est dimensionnée séparément (mêmes hypothèses radio, marges propres à la morphologie),
 puis les nombres de sites sont additionnés.
 """
+from src.couts import COUTS_DEFAUT
 from src.dimensioning import PARAMS_DEFAUT
+from src.frequences import FREQ_DEFAUT
 from src.morphologie import MORPHOLOGIE_DEFAUT, MORPHOLOGIES, morphologie
 
 # Paramètres propres à chaque zone (le reste relève des hypothèses du projet)
@@ -19,6 +21,8 @@ def hypotheses_defaut():
     """Hypothèses du projet : tous les paramètres communs aux zones + marges de base."""
     h = {k: v for k, v in PARAMS_DEFAUT.items() if k not in CLES_ZONE}
     h.update({"m_shadowing": 8, "m_interference": 3})
+    h.update(COUTS_DEFAUT)
+    h.update(FREQ_DEFAUT)
     return h
 
 

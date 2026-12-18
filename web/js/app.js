@@ -113,6 +113,7 @@ async function nouveauProjet() {
   else if (d.surface_km2) p.zones.push(Projet.nouvelleZone(etat.config, { ...base, nom: r.zone.nom, surface_km2: d.surface_km2 }));
   ouvrirProjet(p, null, p.zones.length ? `Nouveau projet créé avec ${p.zones.length} zone(s).` : 'Nouveau projet créé.');
   marquerModifie();
+  if (d.aucune) statut('Projet créé sans zone : dessinez-la sur la carte (polygone ou rectangle) ou utilisez Dimensionnement > Nouvelle zone d\'étude.');
   if (d.dessin) {
     dessinerZone('poly', { nom: r.zone.nom, ...base });
     statut(`Dessinez la zone « ${r.zone.nom} » sur la carte.`);
@@ -167,7 +168,7 @@ function codeZone(nom, utilises) {
 }
 
 function apresModification({ invalider = true } = {}) {
-  if (invalider && etat.projet) { etat.projet.zones.forEach((z) => { z.resultat = null; z.erreur = null; }); etat.projet.total = null; etat.sites = {}; etat.listeSites = []; }
+  if (invalider && etat.projet) { etat.projet.zones.forEach((z) => { z.resultat = null; z.erreur = null; }); etat.projet.total = null; etat.projet.couts = null; etat.projet.frequences = null; etat.sites = {}; etat.listeSites = []; }
   marquerModifie(); rendreTout();
   planifierCalcul();
 }
@@ -265,6 +266,20 @@ async function modifierHypotheses() {
   journal('info', 'Paramètres radio du projet modifiés.');
   apresModification();
 }
+async function modifierComplements(type) {
+  if (!aProjet()) return;
+  const cout = type === 'couts';
+  const h2 = await D.dialogueHypotheses(etat.projet.hypotheses, etat.config, cout
+    ? { groupes: D.GROUPES_COUTS, titre: 'Prix et exploitation', note: '' }
+    : { groupes: D.GROUPES_FREQUENCES, titre: 'Spectre et réutilisation', note: '' });
+  if (!h2) return;
+  Object.assign(etat.projet.hypotheses, h2);
+  journal('info', cout ? 'Paramètres de coûts modifiés.' : 'Paramètres de fréquences modifiés.');
+  apresModification();
+}
+async function validationTD() {
+  try { D.dialogueValidation(await appel('/api/validation')); } catch (e) { journal('erreur', 'Cas de validation impossibles : ' + e.message); }
+}
 
 /* ============ Calcul ============ */
 async function calculerTout(raison = 'manuel') {
@@ -280,7 +295,7 @@ async function calculerTout(raison = 'manuel') {
   let rep;
   try { rep = await appel('/api/projet/calculer', corps); } catch (e) { journal('erreur', 'Calcul impossible : ' + e.message); return; }
   if (id !== etat.calculId || etat.projet !== p) return;
-  p.total = rep.total;
+  p.total = rep.total; p.couts = rep.couts || null; p.frequences = rep.frequences || null;
   rep.zones.forEach((r) => {
     const z = p.zones.find((x) => x.id === r.id);
     if (!z) return;
@@ -434,7 +449,7 @@ function rendreTables() {
   const p = etat.projet;
   const vide = (id, texte) => { const c = vider($('#t-' + id)); c.append(T.message(texte)); };
   const zones = p ? p.zones : [];
-  if (!p) { ['resultats', 'sites', 'bilan', 'couverture', 'capacite'].forEach((i) => vide(i, 'Ouvrez ou créez un projet.')); ongletsTables.badge('sites', null); return; }
+  if (!p) { ['resultats', 'sites', 'bilan', 'couverture', 'capacite', 'couts', 'frequences'].forEach((i) => vide(i, 'Ouvrez ou créez un projet.')); ongletsTables.badge('sites', null); return; }
   const morph = etat.config.morphologies;
   const selId = etat.selection.type === 'zone' ? etat.selection.id : null;
   vider($('#t-resultats')).append(T.tableResultats(p, morph, selId, (id) => choisir('zone', id)));
@@ -459,6 +474,10 @@ function rendreTables() {
     c.append(T.enTeteZone(z, morph), f(z.resultat));
   };
   detail('bilan', T.tableBilan); detail('couverture', T.tableCouverture); detail('capacite', T.tableCapacite);
+  const complement = (id, type, libelle, contenu) => vider($('#t-' + id)).append(
+    h('div', { class: 'tableau-barre' }, h('button', { class: 'btn petit', type: 'button', onclick: () => modifierComplements(type) }, icone('reglages', 14), libelle)), contenu);
+  complement('couts', 'couts', 'Modifier les prix…', T.tableCouts(p.couts, zones));
+  complement('frequences', 'frequences', 'Modifier le spectre et le motif…', T.tableFrequences(p.frequences));
 }
 
 function exporterSites() {
@@ -581,7 +600,11 @@ function definirMenus() {
       { sep: true },
       { label: 'Couverture', disabled: () => !aProjet(), action: () => ongletsTables.choisir('couverture') },
       { label: 'Capacité', disabled: () => !aProjet(), action: () => ongletsTables.choisir('capacite') },
-      bientot('Qualité de service'), bientot('Coûts'), bientot('Répartition des fréquences'),
+      { label: 'Coûts', disabled: () => !aProjet(), action: () => ongletsTables.choisir('couts') },
+      { label: 'Répartition des fréquences', disabled: () => !aProjet(), action: () => ongletsTables.choisir('frequences') },
+      bientot('Qualité de service'),
+      { sep: true },
+      { label: 'Cas de validation du TD…', aide: 'Bilan de liaison et Erlang B du TD, recalculés et contrôlés', action: validationTD },
     ] },
     { label: 'Rapport', items: [
       { label: 'Graphiques d\'analyse…', disabled: () => !zoneDetail() || !zoneDetail().resultat, action: graphiques },
@@ -662,7 +685,7 @@ async function init() {
     surMessage: (t, e) => statut(t, e),
   });
   ongletsTables = new Onglets($('#tables-onglets'));
-  [['resultats', 'Résultats'], ['sites', 'Sites'], ['bilan', 'Bilan de liaison'], ['couverture', 'Couverture'], ['capacite', 'Capacité']]
+  [['resultats', 'Résultats'], ['sites', 'Sites'], ['bilan', 'Bilan de liaison'], ['couverture', 'Couverture'], ['capacite', 'Capacité'], ['couts', 'Coûts'], ['frequences', 'Fréquences']]
     .forEach(([id, l]) => ongletsTables.ajouter(id, l, h('div', { id: 't-' + id, class: 'tableau' })));
 
   $('#btn-effacer-ev').addEventListener('click', () => { etat.evenements = []; vider($('#evenements-corps tbody')); });

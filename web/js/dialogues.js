@@ -1,6 +1,7 @@
 /* Boîtes de dialogue métier : propriétés de zone, hypothèses du projet, graphiques, aide. */
 import { h, fr, entier, vider, icone } from './util.js';
 import { modale, Onglets } from './ui.js';
+import { grille } from './tables.js';
 import { tr } from './i18n.js';
 
 const champ = (k, l, u, o = {}) => ({ k, l, u, ...o });
@@ -48,6 +49,30 @@ export const GROUPES_HYPOTHESES = [
     champ('ul_sinr_db', 'SINR requis', 'dB', { step: 0.5 }),
     champ('efficacite_ul', 'Efficacité spectrale UL', 'bit/s/Hz', { min: 0.1, step: 0.1 }),
     champ('ul_part_trafic', 'Trafic UL / trafic DL', '', { min: 0, step: 0.05 }),
+  ] },
+];
+
+export const GROUPES_COUTS = [
+  { titre: 'Investissement (CAPEX)', note: 'Prix en k€ (milliers d\'euros) : valeurs de travail à remplacer par celles du cours ou d\'un devis.', champs: [
+    champ('cout_site_base_k', 'Base du site (eNodeB, installation)', 'k€ / site', { min: 0, step: 1 }),
+    champ('cout_secteur_k', 'Secteur (radio + antenne)', 'k€ / secteur', { min: 0, step: 0.5 }),
+    champ('cout_genie_civil_k', 'Génie civil et pylône', 'k€ / site', { min: 0, step: 1 }),
+    champ('cout_transmission_k', 'Transmission (faisceau ou fibre)', 'k€ / site', { min: 0, step: 1 }),
+    champ('licence_k_par_mhz', 'Licence de spectre', 'k€ / MHz', { min: 0, step: 5, aide: 'Payée une seule fois, proportionnelle à la bande passante.' }),
+  ] },
+  { titre: 'Exploitation (OPEX)', champs: [
+    champ('opex_loyer_k', 'Loyer du site', 'k€ / site / an', { min: 0, step: 0.5 }),
+    champ('opex_energie_k', 'Énergie', 'k€ / site / an', { min: 0, step: 0.5 }),
+    champ('opex_transmission_k', 'Abonnement de transmission', 'k€ / site / an', { min: 0, step: 0.5 }),
+    champ('opex_maintenance_pct', 'Maintenance', '% du CAPEX / an', { min: 0, max: 100, step: 0.5, aide: 'Pourcentage du CAPEX des sites (hors licence), par an.' }),
+    champ('horizon_ans', 'Horizon d\'évaluation', 'ans', { min: 1, step: 1, aide: 'Coût total = CAPEX + horizon x OPEX annuel.' }),
+  ] },
+];
+
+export const GROUPES_FREQUENCES = [
+  { titre: 'Spectre et réutilisation', note: 'La bande d\'un canal est la bande passante des paramètres radio. Le motif K est le nombre de groupes de fréquences : K = 1 réutilise la même bande partout.', champs: [
+    champ('bande_totale_mhz', 'Spectre disponible', 'MHz', { min: 1.4, step: 1 }),
+    champ('motif_reutilisation', 'Motif de réutilisation K', '', { options: [1, 3, 4, 7, 9, 12] }),
   ] },
 ];
 
@@ -111,12 +136,12 @@ export function dialogueZone(zone, config, { nouvelle = false } = {}) {
 }
 
 /* ---------- Hypothèses du projet ---------- */
-export function dialogueHypotheses(hypotheses, config) {
+export function dialogueHypotheses(hypotheses, config, { groupes = GROUPES_HYPOTHESES, titre = 'Paramètres radio du projet', note = 'Ces paramètres sont communs à toutes les zones du projet. Ce qui dépend d\'une zone (surface, abonnés, morphologie) se règle dans les propriétés de la zone.' } = {}) {
   return new Promise((resolve) => {
     const conteneur = h('div', { class: 'hyp-onglets' });
     const onglets = new Onglets(conteneur);
     const champs = [];
-    GROUPES_HYPOTHESES.forEach((g, i) => {
+    groupes.forEach((g, i) => {
       const grille = h('div', { class: 'formulaire dense' });
       if (g.note) grille.append(h('p', { class: 'note-form' }, g.note));
       g.champs.forEach((c) => {
@@ -128,9 +153,9 @@ export function dialogueHypotheses(hypotheses, config) {
       onglets.ajouter('g' + i, g.titre, h('div', { class: 'hyp-page' }, grille));
     });
     const erreur = h('div', { class: 'erreur-form', role: 'alert' });
-    const rendu = h('div', null, h('p', { class: 'note-form' }, 'Ces paramètres sont communs à toutes les zones du projet. Ce qui dépend d\'une zone (surface, abonnés, morphologie) se règle dans les propriétés de la zone.'), conteneur, erreur);
+    const rendu = h('div', null, note ? h('p', { class: 'note-form' }, note) : null, conteneur, erreur);
     modale({
-      titre: 'Paramètres radio du projet', large: true, contenu: rendu,
+      titre, large: true, contenu: rendu,
       boutons: [
         { label: 'Valeurs par défaut', action: () => {
           champs.forEach(([c, ctrl]) => { ctrl.value = String(config.hypotheses[c.k]); });
@@ -232,4 +257,35 @@ export function aideGuide() {
       e('Lire les résultats.', 'Tableaux du bas : synthèse, sites, bilan de liaison, couverture, capacité. Cliquez un site pour le voir sur la carte.'),
       e('Enregistrer.', 'Fichier > Enregistrer : un fichier .lte.json que vous pouvez rouvrir plus tard.')),
     para('Le panneau Événements garde la trace de chaque calcul et de ses avertissements.')) });
+}
+
+/* ---------- Cas de validation du TD ---------- */
+const formatValeur = (v, unite) => {
+  const txt = Number.isInteger(v) ? entier(v) : fr(v, Math.abs(v) < 10 ? 3 : 2);
+  return unite ? `${txt} ${unite}` : txt;
+};
+
+export function dialogueValidation(donnees) {
+  const total = donnees.controles, bons = donnees.controles_ok;
+  const blocs = donnees.cas.map((c, i) => {
+    const controles = c.etapes.filter((e) => e.ok !== null);
+    const tous = controles.every((e) => e.ok);
+    const lignes = c.etapes.map((e) => ({ cells: [e.libelle, e.formule,
+      { t: formatValeur(e.valeur, e.unite), num: true },
+      { t: e.attendu === null ? '' : formatValeur(e.attendu, e.unite), num: true },
+      e.ok === null ? '' : (e.ok ? '✓' : '✗')] }));
+    return h('details', { class: 'cas-td', open: i < 2 },
+      h('summary', null, c.titre, controles.length ? h('span', { class: tous ? 'badge-ok' : 'badge-ko' }, tous ? ' ✓ conforme' : ' ✗ écart') : null),
+      h('p', { class: 'discret' }, c.enonce),
+      grille(['Étape', 'Formule', { t: 'Calculé', num: true }, { t: 'Attendu', num: true }, ''], lignes),
+      c.conclusion ? h('p', { class: 'note-form' }, c.conclusion) : null);
+  });
+  modale({
+    titre: 'Cas de validation du TD', large: true,
+    contenu: h('div', { class: 'validation-td' },
+      h('p', null, `${bons} contrôle(s) conforme(s) sur ${total}.`),
+      h('p', { class: 'discret' }, donnees.note),
+      ...blocs),
+    boutons: [{ label: 'Fermer', primaire: true }],
+  });
 }

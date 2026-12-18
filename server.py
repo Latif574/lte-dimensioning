@@ -9,7 +9,7 @@ import sys
 import webbrowser
 from http.server import SimpleHTTPRequestHandler, ThreadingHTTPServer
 
-from src import analyse, coverage, projet
+from src import analyse, coverage, couts, frequences, projet, validation_td
 from src.dimensioning import PARAMS_DEFAUT, PRB_HZ, dimensionner
 
 DOSSIER_WEB = os.path.join(os.path.dirname(os.path.abspath(__file__)), "web")
@@ -133,7 +133,28 @@ def calculer_projet(donnees):
                 total[cle] += res[cle]
         except (ValueError, TypeError) as erreur:
             sortie.append({"id": zid, "ok": False, "erreur": str(erreur)})
-    return {"zones": sortie, "total": total}
+    return {"zones": sortie, "total": total, **complements_projet(hypotheses, sortie, total)}
+
+
+def complements_projet(hypotheses, sortie, total):
+    """Coûts et répartition des fréquences, calculés sur le total de sites du projet."""
+    if not total["n_zones_ok"]:
+        return {"couts": None, "frequences": None}
+    h = {**projet.hypotheses_defaut(), **{k: v for k, v in hypotheses.items() if isinstance(v, (int, float))}}
+    ok = [z for z in sortie if z["ok"]]
+    par_zone = {z["id"]: z["res"]["n_final"] for z in ok}
+    exposant = ok[0]["res"]["b"] / 10
+    sortie_c, sortie_f = None, None
+    try:
+        sortie_c = couts.calculer_couts(total["n_final"], int(h["n_secteurs"]), h["bande_mhz"], total["n_abonnes"], h, par_zone)
+    except (ValueError, TypeError) as erreur:
+        sortie_c = {"erreur": str(erreur)}
+    try:
+        sortie_f = frequences.plan_frequences(total["n_final"], int(h["n_secteurs"]), h["bande_mhz"], h["bande_totale_mhz"],
+                                              int(h["motif_reutilisation"]), exposant, h["sinr_moyen_db"])
+    except (ValueError, TypeError) as erreur:
+        sortie_f = {"erreur": str(erreur)}
+    return {"couts": sortie_c, "frequences": sortie_f}
 
 
 class Handler(SimpleHTTPRequestHandler):
@@ -146,6 +167,10 @@ class Handler(SimpleHTTPRequestHandler):
 
     def __init__(self, *args, **kwargs):
         super().__init__(*args, directory=DOSSIER_WEB, **kwargs)
+
+    def end_headers(self):
+        self.send_header("Cache-Control", "no-store")
+        super().end_headers()
 
     def _json(self, code, objet):
         corps = json.dumps(objet).encode("utf-8")
@@ -161,6 +186,8 @@ class Handler(SimpleHTTPRequestHandler):
             return self._json(200, PARAMS_DEFAUT)
         if self.path == "/api/config":
             return self._json(200, projet.config())
+        if self.path == "/api/validation":
+            return self._json(200, validation_td.cas_validation())
         return super().do_GET()
 
     def _pdf(self, octets):

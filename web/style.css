@@ -239,3 +239,14 @@ table.evenements td:last-child { white-space: normal; }
 .mode-option .mode-titre { font-weight: 600; display: block; }
 .mode-option .mode-aide { display: block; font-size: 12px; color: var(--discret); }
 .onglet-fermer:hover { color: var(--texte, inherit); }
+
+.modes-autres { margin-top: 2px; }
+.modes-autres summary { cursor: pointer; color: var(--discret); padding: 4px 2px; font-size: 13px; }
+.modes-autres[open] summary { margin-bottom: 6px; }
+.case-sans-zone { display: flex; align-items: center; gap: 8px; margin-top: 10px; cursor: pointer; }
+
+.cas-td { border: 1px solid var(--bordure); border-radius: 6px; padding: 6px 10px; margin: 8px 0; }
+.cas-td summary { cursor: pointer; font-weight: 600; padding: 2px 0; }
+.badge-ok { color: var(--ok); font-weight: 600; font-size: 12px; margin-left: 8px; }
+.badge-ko { color: var(--danger); font-weight: 600; font-size: 12px; margin-left: 8px; }
+.validation-td { max-height: 70vh; overflow: auto; }

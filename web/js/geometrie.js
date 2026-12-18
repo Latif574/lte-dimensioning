@@ -353,7 +353,7 @@ function paneLieu(majApercu) {
 }
 
 /* Panneau à onglets partagé par la boîte « zone précise » et l'assistant « nouveau projet ». */
-export function construirePanneau({ avecDessin = false, avecSurface = false, avecPlusTard = false, onglet = 'lieu', sansOnglets = false } = {}) {
+export function construirePanneau({ avecDessin = false, avecSurface = false, avecPlusTard = false, onglet = 'lieu', sansOnglets = false, seulement = null } = {}) {
   const racine = h('div', { class: 'geo-panneau' + (sansOnglets ? ' sans-onglets' : '') });
   const onglets = new Onglets(racine);
   const apercu = h('div', { class: 'geo-apercu' });
@@ -368,12 +368,12 @@ export function construirePanneau({ avecDessin = false, avecSurface = false, ave
       apercu.textContent = pts ? `Surface estimée : ${fr(aireKm2(pts), 3)} km² · ${pts.length} sommet(s)` : (r.zones ? `${r.zones.length} zone(s)` : '');
     } catch (e) { if (evt) { apercu.classList.add('erreur'); apercu.textContent = e.message; } else apercu.textContent = ''; }
   };
-  const ajouter = (id, libelle, p, avecApercu = true) => { panes[id] = { ...p, apercu: avecApercu }; onglets.ajouter(id, libelle, p.noeud); };
-  ajouter('lieu', 'Lieu', paneLieu(majApercu));
-  ajouter('rect', 'Rectangle', paneRectangle(majApercu));
-  ajouter('cercle', 'Cercle', paneCercle(majApercu));
-  ajouter('sommets', 'Sommets', paneSommets(majApercu));
-  ajouter('fichier', 'Fichier', paneFichier(majApercu));
+  const ajouter = (id, libelle, p, avecApercu = true) => { if (seulement && !seulement.includes(id)) return; if (typeof p === 'function') p = p(); panes[id] = { ...p, apercu: avecApercu }; onglets.ajouter(id, libelle, p.noeud); };
+  ajouter('lieu', 'Lieu', () => paneLieu(majApercu));
+  ajouter('rect', 'Rectangle', () => paneRectangle(majApercu));
+  ajouter('cercle', 'Cercle', () => paneCercle(majApercu));
+  ajouter('sommets', 'Sommets', () => paneSommets(majApercu));
+  ajouter('fichier', 'Fichier', () => paneFichier(majApercu));
   if (avecDessin) ajouter('dessin', 'Dessin sur la carte', { noeud: pane(h('p', null, 'La carte s\'ouvrira après la création : dessinez un polygone ou un rectangle, puis la zone sera ajoutée.')), lire: () => ({ dessin: true }) }, false);
   if (avecSurface) {
     const s = h('input', { type: 'number', id: 'geo-surface', min: '0.001', step: 'any', value: '10' });

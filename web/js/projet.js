@@ -36,7 +36,7 @@ export function exemple(config) {
 
 /* Sérialisation : les résultats ne sont jamais enregistrés (ils sont recalculés à l'ouverture). */
 export function serialiser(p) {
-  const { zones, total, ...reste } = p;
+  const { zones, total, couts, frequences, ...reste } = p;
   const copie = { ...reste, modifieLe: new Date().toISOString(),
     zones: zones.map(({ resultat, erreur, ...z }) => z) };
   return JSON.stringify(copie, null, 2);
