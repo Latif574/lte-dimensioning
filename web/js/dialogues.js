@@ -287,11 +287,12 @@ export function aideRaccourcis() {
     l('Entrée', 'Terminer un polygone en cours de dessin'), l('Échap', 'Annuler le dessin ou fermer une fenêtre'))) });
 }
 
-export function aideAPropos() {
+export function aideAPropos(version = '') {
   modale({ titre: 'À propos', boutons: [{ label: 'Fermer', primaire: true }], contenu: h('div', { class: 'aide' },
     h('h3', null, 'Dimensionnement LTE'), para('Projet 6 · Ingénierie des réseaux mobiles · ESP/UCAD'),
     para('Outil de dimensionnement des réseaux LTE : couverture, capacité, zones multiples, rapports.'),
-    para('Les valeurs radio par défaut sont des hypothèses de travail à remplacer par celles du cours.')) });
+    para('Les valeurs radio par défaut sont des hypothèses de travail à remplacer par celles du cours.'),
+    version ? h('p', { class: 'discret' }, 'Version : ' + version) : null) });
 }
 
 export function aideGuide() {

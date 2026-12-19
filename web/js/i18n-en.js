@@ -655,6 +655,7 @@ export const DICT = {
 const G = (s) => `“${s}”`;
 /* [expression, (groupes, t) => texte anglais] : textes composés (nombres, noms) du français vers l'anglais. */
 export const PATTERNS = [
+  [/^Version : (.+)$/, (m) => `Version: ${m[1]}`],
   [/^Graphiques indisponibles : (.+)$/, (m, t) => `Charts unavailable: ${t(m[1])}`],
   [/^(\d+) zone\(s\) ont leur propre valeur pour au moins un des paramètres modifiés\. Les remplacer par la valeur du projet \?$/, (m) => `${m[1]} zone(s) have their own value for at least one of the changed parameters. Replace them with the project value?`],
   [/^(\d+) zone\(s\) reviennent à la valeur du projet\.$/, (m) => `${m[1]} zone(s) go back to the project value.`],

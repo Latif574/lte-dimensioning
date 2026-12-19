@@ -18,6 +18,7 @@ ENTIERS = {"n_secteurs", "ul_prb", "n_abonnes", "type_zone", "efficacite_auto", 
 PRB_PAR_BANDE = {1.4: 6, 3: 15, 5: 25, 10: 50, 15: 75, 20: 100}
 
 
+VERSION = "2026-12-19c : rapport PDF refondu, export Excel avec formules"
 SURFACE_MAX_MODELE_KM2 = 5000
 
 
@@ -207,7 +208,7 @@ class Handler(SimpleHTTPRequestHandler):
         if self.path == "/api/defaults":
             return self._json(200, PARAMS_DEFAUT)
         if self.path == "/api/config":
-            return self._json(200, projet.config())
+            return self._json(200, {**projet.config(), "version": VERSION})
         if self.path == "/api/validation":
             return self._json(200, validation_td.cas_validation())
         return super().do_GET()
@@ -274,6 +275,7 @@ def main():
         sys.exit("Aucun port libre entre 8000 et 8010.")
     adresse = f"http://localhost:{port}"
     print(f"Outil de dimensionnement LTE : {adresse}  (Ctrl+C pour arrêter)")
+    print(f"Version : {VERSION}")
     if ouvrir:
         webbrowser.open(adresse)
     try:

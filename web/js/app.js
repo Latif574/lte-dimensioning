@@ -685,7 +685,7 @@ function definirMenus() {
     { label: 'Aide', items: [
       { label: 'Guide d\'utilisation', action: D.aideGuide }, { label: 'Périmètre de l\'outil', action: D.aidePerimetre },
       { label: 'Formules utilisées', action: D.aideFormules }, { label: 'Raccourcis clavier', action: D.aideRaccourcis }, { sep: true },
-      { label: 'À propos', action: D.aideAPropos },
+      { label: 'À propos', action: () => D.aideAPropos(etat.config.version) },
     ] },
   ];
 }
