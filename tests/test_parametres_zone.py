@@ -71,7 +71,7 @@ def test_exports_avec_surcharge():
     from server import export_projet_excel, rapport_projet_pdf
     donnees = {"nom": "T", "hypotheses": {}, "zones": [{**Z, "nom": "Dakar", "parametres": {"hb_m": 45}}]}
     wb = openpyxl.load_workbook(io.BytesIO(export_projet_excel(donnees)))
-    assert "Hauteur" in list(wb["Zones"].values)[1][10]
+    assert "Hauteur" in wb["Zones"]["K5"].value
     params = {r[0]: r[2] for r in wb["Paramètres radio"].values}
     assert params["Hauteur de l'eNodeB"] == 45
     assert rapport_projet_pdf(donnees)[:5] == b"%PDF-"

@@ -79,7 +79,11 @@ sur la surface totale, car chaque zone arrondit vers le haut.
   et la création d'une zone calculent toujours.
 - **Surface à dimensionner** : pour une zone avec contour, la surface est celle du contour par défaut et reste modifiable (assistant, propriétés de la zone).
   Le nombre de sites vient de cette surface ; leur position sur la carte reste indicative.
-- **Rapport PDF du projet** (`src/rapport_projet.py`) et **export Excel** (`src/export_excel.py`, nécessite openpyxl) : toutes les zones, les coûts et les fréquences.
+- **Rapport PDF du projet** (`src/rapport_projet.py`, environ 10 pages) : page de garde avec chiffres clés, sommaire, résumé rédigé, contexte, méthode avec application
+  numérique, hypothèses, résultats par zone avec commentaires, bilan de liaison, capacité, analyse de sensibilité (3 graphiques), coûts, fréquences, limites et
+  recommandations, annexes (formules, validation sur le TD). Les textes sont générés à partir des résultats.
+- **Export Excel** (`src/export_excel.py`, nécessite openpyxl) : 7 feuilles mises en forme, graphiques natifs, et une feuille Coûts à formules (changer un prix met
+  les totaux à jour dans Excel). Les deux exports sont en français.
 
 ## Paramètres radio par zone, graphiques
 
