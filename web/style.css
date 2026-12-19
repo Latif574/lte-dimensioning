@@ -282,3 +282,9 @@ table.evenements td:last-child { white-space: normal; }
 .graphes-entete p { margin: 0 0 10px; max-width: 760px; }
 .graphes-toile { position: relative; flex: 1; min-height: 240px; }
 .graphes-vide { color: var(--discret); padding: 30px 4px; }
+
+/* Propriétés de la zone : la zone d'onglets doit avoir une hauteur propre (le contenu est en position absolue) */
+.zone-onglets { border: 1px solid var(--bordure); border-radius: 6px; overflow: hidden; height: min(480px, 62vh); display: flex; flex-direction: column; }
+.zone-onglets .onglets-corps { flex: 1; }
+.zone-onglets .formulaire { padding: 14px 16px; }
+.zone-onglets .hyp-page { max-height: none; padding-right: 16px; }
