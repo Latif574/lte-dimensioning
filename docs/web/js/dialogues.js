@@ -283,6 +283,7 @@ export function aideRaccourcis() {
   const l = (k, t) => h('tr', null, h('td', { class: 'mono' }, k), h('td', null, t));
   modale({ titre: 'Raccourcis clavier', boutons: [{ label: 'Fermer', primaire: true }], contenu: h('table', { class: 'grille' }, h('tbody', null,
     l('Ctrl + O', 'Ouvrir un projet'), l('Ctrl + S', 'Enregistrer'), l('Ctrl + Maj + S', 'Enregistrer sous'), l('F5', 'Calculer tout'),
+    l('Ctrl + Z', 'Annuler la dernière action'), l('Ctrl + Y', 'Rétablir l\'action annulée'),
     l('F2', 'Renommer l\'élément sélectionné'), l('Alt + Entrée', 'Propriétés'), l('Suppr', 'Supprimer la zone sélectionnée'),
     l('Entrée', 'Terminer un polygone en cours de dessin'), l('Échap', 'Annuler le dessin ou fermer une fenêtre'))) });
 }

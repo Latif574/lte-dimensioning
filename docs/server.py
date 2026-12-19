@@ -19,7 +19,7 @@ ENTIERS = {"n_secteurs", "ul_prb", "n_abonnes", "type_zone", "efficacite_auto", 
 PRB_PAR_BANDE = {1.4: 6, 3: 15, 5: 25, 10: 50, 15: 75, 20: 100}
 
 
-VERSION = "2026-12-19d : rapport par zone, erreurs serveur lisibles"
+VERSION = "2026-12-19e : annuler / rétablir"
 SURFACE_MAX_MODELE_KM2 = 5000
 
 
