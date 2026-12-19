@@ -250,3 +250,10 @@ table.evenements td:last-child { white-space: normal; }
 .badge-ok { color: var(--ok); font-weight: 600; font-size: 12px; margin-left: 8px; }
 .badge-ko { color: var(--danger); font-weight: 600; font-size: 12px; margin-left: 8px; }
 .validation-td { max-height: 70vh; overflow: auto; }
+
+[hidden] { display: none !important; }
+.bandeau-calcul { display: flex; align-items: center; gap: 12px; padding: 5px 12px; background: #fff4d6; color: #5c4400; border-bottom: 1px solid #e6c766; font-size: 13px; }
+[data-theme="sombre"] .bandeau-calcul { background: #4a3b10; color: #ffe9a8; border-bottom-color: #7a6320; }
+#tables.obsolete .tableau { opacity: .55; }
+.tb-btn.a-calculer { box-shadow: 0 0 0 3px rgba(230, 160, 20, .55); }
+.surface-dim { margin-top: 10px; }

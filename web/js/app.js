@@ -16,6 +16,7 @@ const etat = {
   config: null, projet: null, handle: null, modifie: false,
   selection: { type: null, id: null }, sites: {}, listeSites: [], ouvert: new Set(['projet', 'zones', 'resultats']),
   evenements: [], calculId: 0, carte: null, filtreSites: 'toutes', attente: null,
+  autoCalcul: false, obsolete: false,
 };
 let ongletsDocs, ongletsTables, conteneurCarte, noeudAccueil;
 
@@ -90,6 +91,7 @@ function ouvrirProjet(p, handle = null, message = null) {
   etat.projet = p; etat.handle = handle; etat.modifie = false;
   etat.selection = { type: 'projet', id: null }; etat.sites = {}; etat.listeSites = [];
   etat.ouvert = new Set(['projet', 'zones', 'resultats']);
+  etat.obsolete = false;
   montrerDoc('carte');
   journal('info', message || `Projet « ${p.nom} » ouvert (${p.zones.length} zone(s)).`);
   rendreTout();
@@ -110,6 +112,7 @@ async function nouveauProjet() {
   const base = { morphologie: r.zone.morphologie, n_abonnes: r.zone.n_abonnes, penetration_db: etat.config.morphologies[r.zone.morphologie].penetration_db };
   const d = r.definition;
   if (d.zones) d.zones.forEach((g, i) => p.zones.push(zoneDepuisGeometrie(g, i, r.zone.nom, d.zones.length > 1, base)));
+  if (d.surface_perso_km2 && p.zones.length === 1) p.zones[0].surface_km2 = Math.round(d.surface_perso_km2 * 1000) / 1000;
   else if (d.surface_km2) p.zones.push(Projet.nouvelleZone(etat.config, { ...base, nom: r.zone.nom, surface_km2: d.surface_km2 }));
   ouvrirProjet(p, null, p.zones.length ? `Nouveau projet créé avec ${p.zones.length} zone(s).` : 'Nouveau projet créé.');
   marquerModifie();
@@ -167,10 +170,23 @@ function codeZone(nom, utilises) {
   return c;
 }
 
+/* Après une modification : calcul automatique si l'option est active ; sinon les anciens résultats restent affichés, marqués obsolètes. */
 function apresModification({ invalider = true } = {}) {
-  if (invalider && etat.projet) { etat.projet.zones.forEach((z) => { z.resultat = null; z.erreur = null; }); etat.projet.total = null; etat.projet.couts = null; etat.projet.frequences = null; etat.sites = {}; etat.listeSites = []; }
-  marquerModifie(); rendreTout();
-  planifierCalcul();
+  if (!invalider) { marquerModifie(); rendreTout(); return; }
+  if (etat.autoCalcul) {
+    if (etat.projet) { etat.projet.zones.forEach((z) => { z.resultat = null; z.erreur = null; }); etat.projet.total = null; etat.projet.couts = null; etat.projet.frequences = null; etat.sites = {}; etat.listeSites = []; }
+    marquerModifie(); rendreTout(); planifierCalcul();
+  } else {
+    etat.obsolete = true;
+    marquerModifie(); rendreTout();
+  }
+}
+function basculerAutoCalcul() {
+  etat.autoCalcul = !etat.autoCalcul;
+  try { localStorage.setItem('lte.autocalcul', etat.autoCalcul ? '1' : '0'); } catch { /* ignoré */ }
+  journal('info', etat.autoCalcul ? 'Calcul automatique activé.' : 'Calcul automatique désactivé : lancez le calcul avec F5.');
+  if (etat.autoCalcul && etat.obsolete && aProjet()) calculerTout('modification');
+  else rendreTout();
 }
 const planifierCalcul = debounce(() => { if (etat.projet && etat.projet.zones.length) calculerTout('modification'); }, 150);
 
@@ -282,20 +298,23 @@ async function validationTD() {
 }
 
 /* ============ Calcul ============ */
+const corpsProjet = (p) => ({
+  nom: p.nom, hypotheses: p.hypotheses,
+  zones: p.zones.map((z) => ({ id: z.id, nom: z.nom, morphologie: z.morphologie, surface_km2: z.surface_km2, n_abonnes: z.n_abonnes, penetration_db: z.penetration_db })),
+});
+
 async function calculerTout(raison = 'manuel') {
   if (!aProjet()) return;
   const p = etat.projet;
   if (!p.zones.length) { journal('warn', 'Aucune zone à dimensionner : ajoutez une zone d\'étude.'); return; }
   const id = ++etat.calculId;
   statut('Calcul en cours…');
-  const corps = {
-    hypotheses: p.hypotheses,
-    zones: p.zones.map((z) => ({ id: z.id, nom: z.nom, morphologie: z.morphologie, surface_km2: z.surface_km2, n_abonnes: z.n_abonnes, penetration_db: z.penetration_db })),
-  };
+  const corps = corpsProjet(p);
   let rep;
   try { rep = await appel('/api/projet/calculer', corps); } catch (e) { journal('erreur', 'Calcul impossible : ' + e.message); return; }
   if (id !== etat.calculId || etat.projet !== p) return;
   p.total = rep.total; p.couts = rep.couts || null; p.frequences = rep.frequences || null;
+  etat.obsolete = false;
   rep.zones.forEach((r) => {
     const z = p.zones.find((x) => x.id === r.id);
     if (!z) return;
@@ -337,6 +356,10 @@ function rendreTout() {
 
 function majBoutons() {
   const a = aProjet();
+  const obsolete = a && etat.obsolete;
+  $('#bandeau-calcul').hidden = !obsolete;
+  $('#tables').classList.toggle('obsolete', !!obsolete);
+  $$('.tb-btn.primaire').forEach((b) => b.classList.toggle('a-calculer', !!obsolete));
   $$('[data-requiert]').forEach((b) => {
     const r = b.dataset.requiert;
     b.disabled = r === 'projet' ? !a : r === 'zone' ? !zoneDetail() || !zoneDetail().resultat : false;
@@ -496,6 +519,25 @@ async function graphiques() {
     D.dialogueGraphiques(g, z.nom);
   } catch (e) { journal('erreur', 'Graphiques impossibles : ' + e.message); }
 }
+async function rapportProjetPdf() {
+  if (!aProjet() || !etat.projet.total) { journal('warn', 'Calculez le projet avant de générer son rapport.'); return; }
+  if (etat.obsolete) { journal('warn', 'Les résultats sont obsolètes : le rapport utilise les paramètres actuels, recalculés pour l\'occasion.'); }
+  statut('Génération du rapport PDF du projet…');
+  try {
+    const blob = await appel('/api/projet/rapport', corpsProjet(etat.projet));
+    telecharger(`rapport_${etat.projet.nom.replace(/[\\/:*?"<>|\s]+/g, '_')}.pdf`, blob, 'application/pdf');
+    journal('ok', `Rapport PDF généré pour le projet « ${etat.projet.nom} ».`); statut('Prêt');
+  } catch (e) { journal('erreur', 'Rapport PDF impossible : ' + e.message); }
+}
+async function exporterExcel() {
+  if (!aProjet() || !etat.projet.total) { journal('warn', 'Calculez le projet avant de l\'exporter.'); return; }
+  statut('Export Excel du projet…');
+  try {
+    const blob = await appel('/api/projet/excel', corpsProjet(etat.projet));
+    telecharger(`${etat.projet.nom.replace(/[\\/:*?"<>|\s]+/g, '_')}.xlsx`, blob, 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet');
+    journal('ok', `Projet « ${etat.projet.nom} » exporté vers Excel.`); statut('Prêt');
+  } catch (e) { journal('erreur', 'Export Excel impossible : ' + e.message); }
+}
 async function rapportPdf() {
   const z = zoneDetail();
   if (!z || !z.resultat) { journal('warn', 'Sélectionnez une zone calculée pour générer son rapport.'); return; }
@@ -597,6 +639,7 @@ function definirMenus() {
       { label: 'Paramètres radio du projet…', disabled: () => !aProjet(), action: modifierHypotheses },
       { sep: true },
       { label: 'Calculer tout', key: 'F5', disabled: () => !aProjet(), action: () => calculerTout('manuel') },
+      { label: 'Calcul automatique', aide: 'Recalcule dès qu\'un paramètre change', checked: () => etat.autoCalcul, action: basculerAutoCalcul },
       { sep: true },
       { label: 'Couverture', disabled: () => !aProjet(), action: () => ongletsTables.choisir('couverture') },
       { label: 'Capacité', disabled: () => !aProjet(), action: () => ongletsTables.choisir('capacite') },
@@ -610,7 +653,8 @@ function definirMenus() {
       { label: 'Graphiques d\'analyse…', disabled: () => !zoneDetail() || !zoneDetail().resultat, action: graphiques },
       { label: 'Rapport PDF de la zone…', disabled: () => !zoneDetail() || !zoneDetail().resultat, action: rapportPdf },
       { sep: true },
-      bientot('Rapport PDF du projet'), bientot('Export Excel du projet'),
+      { label: 'Rapport PDF du projet…', disabled: () => !aProjet() || !etat.projet.total, action: rapportProjetPdf },
+      { label: 'Export Excel du projet…', disabled: () => !aProjet() || !etat.projet.total, action: exporterExcel },
     ] },
     { label: 'Aide', items: [
       { label: 'Guide d\'utilisation', action: D.aideGuide }, { label: 'Périmètre de l\'outil', action: D.aidePerimetre },
@@ -660,6 +704,7 @@ function brancherClavier() {
 async function init() {
   initLangue();
   try { const t = localStorage.getItem('lte.theme'); if (t) document.documentElement.dataset.theme = t; } catch { /* ignoré */ }
+  try { etat.autoCalcul = localStorage.getItem('lte.autocalcul') === '1'; } catch { /* ignoré */ }
   try { etat.config = await appel('/api/config'); } catch (e) {
     $('#app').replaceChildren(h('div', { class: 'erreur-demarrage' }, h('h2', null, 'Serveur indisponible'), h('p', null, 'Lancez l\'application avec « python server.py » puis rechargez la page.'), h('p', { class: 'discret' }, e.message)));
     return;
@@ -670,6 +715,7 @@ async function init() {
   separateur($('#sep-tables'), $('#tables'), { dir: 'h', min: 90, max: 700, cle: 'tables' });
   separateur($('#sep-evenements'), $('#evenements'), { dir: 'h', min: 50, max: 400, cle: 'evenements' });
   initExplorateurRepliable();
+  $('#btn-bandeau-calculer').addEventListener('click', () => calculerTout('manuel'));
 
   conteneurCarte = h('div', { class: 'carte-conteneur' });
   ongletsDocs = new Onglets($('#docs'), { surChangement: (id) => {

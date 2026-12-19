@@ -72,6 +72,15 @@ sur la surface totale, car chaque zone arrondit vers le haut.
 - **Cas de validation du TD** (menu Dimensionnement, `src/validation_td.py`, `src/erlang.py`) : bilans de liaison de la partie 1 comparés au corrigé,
   exercices d'Erlang B de la partie 2 recalculés et contrôlés sur la table d'Erlang de l'annexe. Les exercices 7 à 9 ne sont pas traités.
 
+## Calcul, surface et exports du projet
+
+- **Calcul à la demande** : après une modification, les résultats restent affichés mais un bandeau signale qu'ils sont obsolètes ; F5 ou le bouton
+  Calculer les remet à jour. Le menu Dimensionnement > Calcul automatique rétablit le recalcul immédiat (réglage mémorisé). L'ouverture d'un projet
+  et la création d'une zone calculent toujours.
+- **Surface à dimensionner** : pour une zone avec contour, la surface est celle du contour par défaut et reste modifiable (assistant, propriétés de la zone).
+  Le nombre de sites vient de cette surface ; leur position sur la carte reste indicative.
+- **Rapport PDF du projet** (`src/rapport_projet.py`) et **export Excel** (`src/export_excel.py`, nécessite openpyxl) : toutes les zones, les coûts et les fréquences.
+
 ## Prévu ensuite
 
-Qualité de service, rapport PDF et Excel du projet entier, annuler/rétablir.
+Qualité de service, annuler/rétablir.

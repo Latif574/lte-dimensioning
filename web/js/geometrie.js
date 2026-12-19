@@ -353,7 +353,7 @@ function paneLieu(majApercu) {
 }
 
 /* Panneau à onglets partagé par la boîte « zone précise » et l'assistant « nouveau projet ». */
-export function construirePanneau({ avecDessin = false, avecSurface = false, avecPlusTard = false, onglet = 'lieu', sansOnglets = false, seulement = null } = {}) {
+export function construirePanneau({ avecDessin = false, avecSurface = false, avecPlusTard = false, onglet = 'lieu', sansOnglets = false, seulement = null, surSurface = null } = {}) {
   const racine = h('div', { class: 'geo-panneau' + (sansOnglets ? ' sans-onglets' : '') });
   const onglets = new Onglets(racine);
   const apercu = h('div', { class: 'geo-apercu' });
@@ -361,12 +361,13 @@ export function construirePanneau({ avecDessin = false, avecSurface = false, ave
   const majApercu = (evt) => {
     apercu.className = 'geo-apercu';
     const id = onglets.actif, p = panes[id];
-    if (!p || !p.apercu) { apercu.textContent = ''; return; }
+    if (!p || !p.apercu) { apercu.textContent = ''; if (surSurface) surSurface(null, false); return; }
     try {
       const r = p.lire();
       const pts = r.polygone || (r.zones && r.zones.length === 1 ? r.zones[0].polygone : null);
       apercu.textContent = pts ? `Surface estimée : ${fr(aireKm2(pts), 3)} km² · ${pts.length} sommet(s)` : (r.zones ? `${r.zones.length} zone(s)` : '');
-    } catch (e) { if (evt) { apercu.classList.add('erreur'); apercu.textContent = e.message; } else apercu.textContent = ''; }
+      if (surSurface) surSurface(pts ? aireKm2(pts) : null, !!(r.zones && r.zones.length > 1));
+    } catch (e) { if (evt) { apercu.classList.add('erreur'); apercu.textContent = e.message; } else apercu.textContent = ''; if (surSurface) surSurface(null, false); }
   };
   const ajouter = (id, libelle, p, avecApercu = true) => { if (seulement && !seulement.includes(id)) return; if (typeof p === 'function') p = p(); panes[id] = { ...p, apercu: avecApercu }; onglets.ajouter(id, libelle, p.noeud); };
   ajouter('lieu', 'Lieu', () => paneLieu(majApercu));

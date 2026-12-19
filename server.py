@@ -10,6 +10,7 @@ import webbrowser
 from http.server import SimpleHTTPRequestHandler, ThreadingHTTPServer
 
 from src import analyse, coverage, couts, frequences, projet, validation_td
+from src.projet import MORPHOLOGIES
 from src.dimensioning import PARAMS_DEFAUT, PRB_HZ, dimensionner
 
 DOSSIER_WEB = os.path.join(os.path.dirname(os.path.abspath(__file__)), "web")
@@ -157,6 +158,24 @@ def complements_projet(hypotheses, sortie, total):
     return {"couts": sortie_c, "frequences": sortie_f}
 
 
+def _projet_calcule(donnees):
+    zones = donnees.get("zones") if isinstance(donnees.get("zones"), list) else []
+    nom = str(donnees.get("nom") or "Projet")[:80]
+    return nom, zones, calculer_projet(donnees)
+
+
+def rapport_projet_pdf(donnees):
+    from src import rapport_projet
+    nom, zones, calcul = _projet_calcule(donnees)
+    return rapport_projet.build_pdf_projet(nom, zones, calcul, MORPHOLOGIES)
+
+
+def export_projet_excel(donnees):
+    from src import export_excel
+    nom, zones, calcul = _projet_calcule(donnees)
+    return export_excel.build_xlsx(nom, zones, calcul, MORPHOLOGIES)
+
+
 class Handler(SimpleHTTPRequestHandler):
     extensions_map = {
         **SimpleHTTPRequestHandler.extensions_map,
@@ -190,6 +209,15 @@ class Handler(SimpleHTTPRequestHandler):
             return self._json(200, validation_td.cas_validation())
         return super().do_GET()
 
+    def _binaire(self, octets, type_mime, nom):
+        self.send_response(200)
+        self.send_header("Content-Type", type_mime)
+        self.send_header("Content-Disposition", f'attachment; filename="{nom}"')
+        self.send_header("Content-Length", str(len(octets)))
+        self.send_header("Cache-Control", "no-store")
+        self.end_headers()
+        self.wfile.write(octets)
+
     def _pdf(self, octets):
         self.send_response(200)
         self.send_header("Content-Type", "application/pdf")
@@ -200,7 +228,7 @@ class Handler(SimpleHTTPRequestHandler):
         self.wfile.write(octets)
 
     def do_POST(self):
-        routes = {"/api/dimensionner", "/api/graphiques", "/api/rapport", "/api/projet/calculer"}
+        routes = {"/api/dimensionner", "/api/graphiques", "/api/rapport", "/api/projet/calculer", "/api/projet/rapport", "/api/projet/excel"}
         if self.path not in routes:
             return self._json(404, {"erreur": "Adresse inconnue."})
         try:
@@ -216,6 +244,10 @@ class Handler(SimpleHTTPRequestHandler):
                 self._json(200, calculer_projet(donnees))
             elif self.path == "/api/graphiques":
                 self._json(200, graphiques(donnees))
+            elif self.path == "/api/projet/rapport":
+                self._binaire(rapport_projet_pdf(donnees), "application/pdf", "rapport_projet_LTE.pdf")
+            elif self.path == "/api/projet/excel":
+                self._binaire(export_projet_excel(donnees), "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet", "projet_LTE.xlsx")
             else:
                 self._pdf(rapport_pdf(donnees))
         except RuntimeError as erreur:      # reportlab absent

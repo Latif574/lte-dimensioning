@@ -95,7 +95,9 @@ export function dialogueZone(zone, config, { nouvelle = false } = {}) {
     const nom = h('input', { type: 'text', value: zone.nom, maxlength: '80', id: 'z-nom' });
     const morph = h('select', { id: 'z-morph' }, ...Object.entries(config.morphologies).map(([k, m]) => h('option', { value: k }, m.libelle)));
     morph.value = zone.morphologie;
-    const surface = h('input', { type: 'number', id: 'z-surface', value: zone.surface_km2, min: '0.001', step: 'any', readOnly: !!zone.polygone });
+    const surface = h('input', { type: 'number', id: 'z-surface', value: zone.surface_km2, min: '0.001', step: 'any' });
+    const aireContour = zone.polygone && window.Geo ? Math.round(window.Geo.aireKm2(zone.polygone) * 1000) / 1000 : null;
+    const revenirContour = aireContour ? h('button', { class: 'lien petit', type: 'button', onclick: () => { surface.value = String(aireContour); } }, 'Revenir à la surface du contour') : null;
     const abonnes = h('input', { type: 'number', id: 'z-abonnes', value: zone.n_abonnes, min: '1', step: '1' });
     const pen = h('input', { type: 'number', id: 'z-pen', value: zone.penetration_db, min: '0', max: '60', step: '1' });
     const notes = h('textarea', { id: 'z-notes', rows: '3', maxlength: '2000' }, zone.notes || '');
@@ -113,7 +115,7 @@ export function dialogueZone(zone, config, { nouvelle = false } = {}) {
     const contenu = h('div', { class: 'formulaire' },
       ligne('Nom', nom),
       ligne('Morphologie', morph),
-      ligne('Surface (km²)', surface, zone.polygone ? h('span', { class: 'discret' }, 'calculée depuis le polygone') : null),
+      ligne('Surface à dimensionner (km²)', surface, aireContour ? h('span', { class: 'discret' }, `contour : ${fr(aireContour, 3)} km² `, revenirContour) : null),
       ligne('Abonnés', abonnes),
       ligne('Marge de pénétration (dB)', pen, aidePen),
       ligne('Notes', notes),
@@ -127,7 +129,7 @@ export function dialogueZone(zone, config, { nouvelle = false } = {}) {
           : !(Number.isInteger(a) && a >= 1) ? 'Le nombre d\'abonnés doit être un entier positif.'
           : !(p >= 0 && p <= 60) ? 'La marge de pénétration doit être comprise entre 0 et 60 dB.' : '';
         if (msg) { erreur.textContent = msg; return false; }
-        Object.assign(zone, { nom: n, morphologie: morph.value, surface_km2: zone.polygone ? zone.surface_km2 : s, n_abonnes: a, penetration_db: p, notes: notes.value });
+        Object.assign(zone, { nom: n, morphologie: morph.value, surface_km2: s, n_abonnes: a, penetration_db: p, notes: notes.value });
         resolve(true);
       } }],
       surFermeture: (v) => { if (v !== undefined && v !== false) return; resolve(false); },
