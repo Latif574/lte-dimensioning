@@ -81,6 +81,12 @@ def build_pdf_projet(nom_projet, zones_entree, calcul, hypotheses_morphologies=N
                 v = p0[cle]
                 lignes.append([lib, fr(v, 2 if isinstance(v, float) and not float(v).is_integer() else 0), unite])
         h.append(tableau(lignes, [8, 4, 3]))
+        for z in ok:
+            propres = z["res"].get("surcharges", [])
+            if propres:
+                detail = ", ".join(f"{LABELS.get(k, (k, ''))[0]} = {fr(z['res']['params'][k], 2 if not float(z['res']['params'][k]).is_integer() else 0)} {LABELS.get(k, ('', ''))[1]}".strip()
+                                   for k in propres if k in z["res"]["params"])
+                h.append(Paragraph(f"Paramètres propres à la zone « {_nom_zone(zones_entree, z['id'])} » : {detail}.", st_n))
 
     c = calcul.get("couts")
     h.append(Paragraph("4. Coûts", st_h1))

@@ -56,13 +56,14 @@ def build_xlsx(nom_projet, zones_entree, calcul, morphologies=None):
         nom = _nom_zone(zones_entree, z["id"])
         if z["ok"]:
             r = z["res"]
+            propres = ", ".join(LABELS.get(k, (k, ""))[0] for k in r.get("surcharges", []))
             lignes.append([nom, lib, r["params"]["zone_km2"], r["params"]["n_abonnes"], round(r["mapl"], 2), round(r["rayon_km"], 4),
-                           r["n_couv"], r["n_cap"], r["n_final"], r["limitant"]])
+                           r["n_couv"], r["n_cap"], r["n_final"], r["limitant"], propres])
         else:
-            lignes.append([nom, lib, None, None, None, None, None, None, None, "Erreur : " + z["erreur"]])
-    lignes.append(["Total", "", total["surface_km2"], total["n_abonnes"], None, None, total["n_couv"], total["n_cap"], total["n_final"], ""])
-    feuille("Zones", ["Zone", "Morphologie", "Surface (km²)", "Abonnés", "MAPL (dB)", "Rayon (km)", "Sites couverture", "Sites capacité", "Sites total", "Limité par"], lignes,
-            {1: 26, 2: 16, 10: 28})
+            lignes.append([nom, lib, None, None, None, None, None, None, None, "Erreur : " + z["erreur"], ""])
+    lignes.append(["Total", "", total["surface_km2"], total["n_abonnes"], None, None, total["n_couv"], total["n_cap"], total["n_final"], "", ""])
+    feuille("Zones", ["Zone", "Morphologie", "Surface (km²)", "Abonnés", "MAPL (dB)", "Rayon (km)", "Sites couverture", "Sites capacité", "Sites total", "Limité par", "Paramètres propres à la zone"], lignes,
+            {1: 26, 2: 16, 10: 28, 11: 44})
 
     feuille("Bilan de liaison", ["Zone", "Sensibilité DL (dBm)", "Sensibilité UL (dBm)", "SINR DL (dB)", "SINR UL (dB)", "MAPL DL (dB)", "MAPL UL (dB)", "MAPL retenu (dB)", "K", "B", "Rayon (km)", "Surface d'un site (km²)"],
             [[_nom_zone(zones_entree, z["id"]), round(z["res"]["sensibilite_dl"], 2), round(z["res"]["sensibilite_ul"], 2), z["res"]["sinr_dl_utilise"], z["res"]["sinr_ul_utilise"],
@@ -86,8 +87,8 @@ def build_xlsx(nom_projet, zones_entree, calcul, morphologies=None):
                   "oui" if o["faisable"] else "non", "oui" if o["ci_suffisant"] else "non", "oui" if o["choisi"] else ""] for o in f["options"]])
     if ok:
         p0 = ok[0]["res"]["params"]
-        feuille("Paramètres radio", ["Paramètre", "Valeur", "Unité"],
-                [[lib, p0[cle], unite] for cle, (lib, unite) in LABELS.items() if cle in p0 and cle not in ZONE_SEULEMENT], {1: 46})
+        feuille("Paramètres radio", ["Paramètre", "Unité"] + [_nom_zone(zones_entree, z["id"]) for z in ok],
+                [[lib, unite] + [z["res"]["params"].get(cle) for z in ok] for cle, (lib, unite) in LABELS.items() if cle in p0 and cle not in ZONE_SEULEMENT], {1: 46})
     tampon = io.BytesIO()
     wb.save(tampon)
     return tampon.getvalue()

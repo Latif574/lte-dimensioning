@@ -74,6 +74,7 @@ const TRACES = {
   fermer: 'M6 6l12 12 M18 6L6 18',
   droite: 'M9 6l6 6-6 6',
   gauche: 'M15 6l-6 6 6 6',
+  plus: 'M12 5v14 M5 12h14',
   bas: 'M6 9l6 6 6-6',
   info: 'M12 3a9 9 0 1 0 0 18 9 9 0 0 0 0-18z M12 11v6 M12 7.5v.5',
   alerte: 'M12 3l10 18H2z M12 10v5 M12 18v.5',

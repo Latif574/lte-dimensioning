@@ -126,6 +126,7 @@ def calculer_projet(donnees):
             res = calculer(params)
             res["params"] = {**PARAMS_DEFAUT, **lire_parametres(params)}
             res["autres_marges_db"] = autres
+            res["surcharges"] = sorted(projet.surcharges_zone(z))
             sortie.append({"id": zid, "ok": True, "res": res})
             total["n_zones_ok"] += 1
             total["surface_km2"] += res["params"]["zone_km2"]
@@ -144,15 +145,17 @@ def complements_projet(hypotheses, sortie, total):
     h = {**projet.hypotheses_defaut(), **{k: v for k, v in hypotheses.items() if isinstance(v, (int, float))}}
     ok = [z for z in sortie if z["ok"]]
     par_zone = {z["id"]: z["res"]["n_final"] for z in ok}
-    exposant = ok[0]["res"]["b"] / 10
+    secteurs = {z["id"]: int(z["res"]["params"]["n_secteurs"]) for z in ok}
+    cellules = sum(par_zone[i] * secteurs[i] for i in par_zone)
+    exposant = sum(par_zone[z["id"]] * z["res"]["b"] / 10 for z in ok) / max(1, sum(par_zone.values()))
     sortie_c, sortie_f = None, None
     try:
-        sortie_c = couts.calculer_couts(total["n_final"], int(h["n_secteurs"]), h["bande_mhz"], total["n_abonnes"], h, par_zone)
+        sortie_c = couts.calculer_couts(total["n_final"], int(h["n_secteurs"]), h["bande_mhz"], total["n_abonnes"], h, par_zone, secteurs)
     except (ValueError, TypeError) as erreur:
         sortie_c = {"erreur": str(erreur)}
     try:
         sortie_f = frequences.plan_frequences(total["n_final"], int(h["n_secteurs"]), h["bande_mhz"], h["bande_totale_mhz"],
-                                              int(h["motif_reutilisation"]), exposant, h["sinr_moyen_db"])
+                                              int(h["motif_reutilisation"]), exposant, h["sinr_moyen_db"], n_cellules=cellules)
     except (ValueError, TypeError) as erreur:
         sortie_f = {"erreur": str(erreur)}
     return {"couts": sortie_c, "frequences": sortie_f}

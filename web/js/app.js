@@ -7,6 +7,7 @@ import * as T from './tables.js';
 import * as D from './dialogues.js';
 import { dialogueGeometrie } from './geometrie.js';
 import { dialogueNouveauProjet } from './assistant.js';
+import { PageGraphiques } from './graphiques.js';
 import { initLangue, langueActive, changerLangue, locale } from './i18n.js';
 
 const MAX_SITES_ZONE = 2500;
@@ -18,12 +19,13 @@ const etat = {
   evenements: [], calculId: 0, carte: null, filtreSites: 'toutes', attente: null,
   autoCalcul: false, obsolete: false,
 };
-let ongletsDocs, ongletsTables, conteneurCarte, noeudAccueil;
+let ongletsDocs, ongletsTables, conteneurCarte, noeudAccueil, noeudGraphes, pageGraphes;
 
 /* Onglets de documents (Accueil, Carte) : fermables, et rouverts à la demande. */
 function montrerDoc(id) {
   if (!ongletsDocs.a(id)) {
     if (id === 'carte') ongletsDocs.ajouter('carte', 'Carte', conteneurCarte, { fermable: true });
+    else if (id === 'graphiques') ongletsDocs.ajouter('graphiques', 'Graphiques', noeudGraphes, { fermable: true, surFermeture: () => pageGraphes.detruire() });
     else if (id === 'accueil') { ongletsDocs.ajouter('accueil', 'Accueil', noeudAccueil, { fermable: true }); rendreAccueil(); }
   }
   ongletsDocs.choisir(id);
@@ -188,19 +190,21 @@ function basculerAutoCalcul() {
   if (etat.autoCalcul && etat.obsolete && aProjet()) calculerTout('modification');
   else rendreTout();
 }
+/* Création d'une zone : on calcule tout de suite, sauf si d'autres résultats sont déjà obsolètes (on ne recalcule pas en silence). */
+function calculerApresCreation() { if (etat.autoCalcul || !etat.obsolete) planifierCalcul(); }
 const planifierCalcul = debounce(() => { if (etat.projet && etat.projet.zones.length) calculerTout('modification'); }, 150);
 
 async function ajouterZone(partiel, { sansDialogue = false, zoom = false } = {}) {
   const zone = Projet.nouvelleZone(etat.config, { nom: `Zone ${etat.projet.zones.length + 1}`, ...partiel });
   if (zone.polygone) zone.surface_km2 = Math.round(Geo.aireKm2(zone.polygone) * 1000) / 1000 || 0.001;
   if (!sansDialogue) {
-    const ok = await D.dialogueZone(zone, etat.config, { nouvelle: true });
+    const ok = await D.dialogueZone(zone, etat.config, { nouvelle: true, hypotheses: etat.projet.hypotheses, autresZones: 0 });
     if (!ok) { statut('Création de la zone annulée.'); return; }
   }
   etat.projet.zones.push(zone);
   etat.selection = { type: 'zone', id: zone.id };
   journal('info', `Zone « ${zone.nom} » ajoutée (${fr(zone.surface_km2, 2)} km², ${etat.config.morphologies[zone.morphologie].libelle}).`);
-  marquerModifie(); rendreTout(); planifierCalcul();
+  marquerModifie(); rendreTout(); calculerApresCreation();
   if (zoom && zone.polygone) { montrerDoc('carte'); etat.carte.zoomZone(zone.id); }
 }
 async function definirZonePrecise() {
@@ -217,7 +221,7 @@ async function definirZonePrecise() {
   etat.selection = { type: 'zones', id: null };
   journal('info', `${r.zones.length} zones ajoutées depuis la définition précise (morphologie et abonnés par défaut : à ajuster dans les propriétés).`);
   if (r.info) journal('warn', r.info);
-  marquerModifie(); rendreTout(); planifierCalcul();
+  marquerModifie(); rendreTout(); calculerApresCreation();
   montrerDoc('carte'); setTimeout(() => etat.carte.toutVoir(), 50);
 }
 async function redefinirGeometrie(id) {
@@ -239,10 +243,14 @@ function dessinerZone(mode, attente = null) {
   etat.carte.init();
   etat.carte.demarrer(mode);
 }
-async function proprietesZone(id) {
+async function proprietesZone(id, onglet = 'general') {
   const z = etat.projet.zones.find((x) => x.id === id);
   if (!z) return;
-  if (await D.dialogueZone(z, etat.config)) { journal('info', `Propriétés de « ${z.nom} » modifiées.`); apresModification(); }
+  const r = await D.dialogueZone(z, etat.config, { hypotheses: etat.projet.hypotheses, autresZones: etat.projet.zones.length - 1, onglet });
+  if (!r) return;
+  if (r === 'tous') etat.projet.zones.forEach((o) => { if (o !== z) o.parametres = { ...z.parametres }; });
+  journal('info', `Propriétés de « ${z.nom} » modifiées.`);
+  apresModification();
 }
 async function renommer(id) {
   if (!etat.projet) return;
@@ -259,7 +267,7 @@ function dupliquerZone(id) {
   const z = etat.projet.zones.find((x) => x.id === id);
   if (!z) return;
   const { resultat, erreur, ...base } = z;
-  const copie = Projet.nouvelleZone(etat.config, { ...base, nom: z.nom + ' (copie)', polygone: z.polygone ? z.polygone.map((p) => [...p]) : null });
+  const copie = Projet.nouvelleZone(etat.config, { ...base, nom: z.nom + ' (copie)', polygone: z.polygone ? z.polygone.map((p) => [...p]) : null, parametres: { ...(z.parametres || {}) } });
   etat.projet.zones.push(copie);
   etat.selection = { type: 'zone', id: copie.id };
   journal('info', `Zone « ${z.nom} » dupliquée.`);
@@ -278,7 +286,13 @@ async function modifierHypotheses() {
   if (!aProjet()) return;
   const h2 = await D.dialogueHypotheses(etat.projet.hypotheses, etat.config);
   if (!h2) return;
+  const changes = Object.keys(h2).filter((k) => h2[k] !== etat.projet.hypotheses[k]);
   Object.assign(etat.projet.hypotheses, h2);
+  const touchees = etat.projet.zones.filter((z) => z.parametres && changes.some((k) => k in z.parametres));
+  if (touchees.length && await confirmer(`${touchees.length} zone(s) ont leur propre valeur pour au moins un des paramètres modifiés. Les remplacer par la valeur du projet ?`, { titre: 'Paramètres propres aux zones', ok: 'Remplacer' })) {
+    touchees.forEach((z) => changes.forEach((k) => { delete z.parametres[k]; }));
+    journal('info', `${touchees.length} zone(s) reviennent à la valeur du projet.`);
+  }
   journal('info', 'Paramètres radio du projet modifiés.');
   apresModification();
 }
@@ -300,7 +314,7 @@ async function validationTD() {
 /* ============ Calcul ============ */
 const corpsProjet = (p) => ({
   nom: p.nom, hypotheses: p.hypotheses,
-  zones: p.zones.map((z) => ({ id: z.id, nom: z.nom, morphologie: z.morphologie, surface_km2: z.surface_km2, n_abonnes: z.n_abonnes, penetration_db: z.penetration_db })),
+  zones: p.zones.map((z) => ({ id: z.id, nom: z.nom, morphologie: z.morphologie, surface_km2: z.surface_km2, n_abonnes: z.n_abonnes, penetration_db: z.penetration_db, parametres: z.parametres || {} })),
 });
 
 async function calculerTout(raison = 'manuel') {
@@ -359,7 +373,9 @@ function majBoutons() {
   const obsolete = a && etat.obsolete;
   $('#bandeau-calcul').hidden = !obsolete;
   $('#tables').classList.toggle('obsolete', !!obsolete);
-  $$('.tb-btn.primaire').forEach((b) => b.classList.toggle('a-calculer', !!obsolete));
+  $$('.tb-btn.primaire').forEach((b) => { b.classList.toggle('a-calculer', !!obsolete); const s = b.querySelector('span'); if (s) s.textContent = obsolete ? 'Recalculer' : 'Calculer'; });
+  const itRes = ongletsTables && ongletsTables.items.get('resultats');
+  if (itRes) itRes.bouton.classList.toggle('obsolete', !!obsolete);
   $$('[data-requiert]').forEach((b) => {
     const r = b.dataset.requiert;
     b.disabled = r === 'projet' ? !a : r === 'zone' ? !zoneDetail() || !zoneDetail().resultat : false;
@@ -384,7 +400,7 @@ function rendreArbre() {
       h('button', { class: 'btn', type: 'button', onclick: ouvrirDepuisFichier }, 'Ouvrir…')));
     return;
   }
-  const ligne = ({ cle, type, id, libelle, ico, couleur, badge, profondeur, enfants, titre, ouvertParDefaut }) => {
+  const ligne = ({ cle, type, id, libelle, ico, couleur, badge, profondeur, enfants, titre, ouvertParDefaut, ajout }) => {
     const a_enfants = enfants !== undefined;
     const ouvert = a_enfants && etat.ouvert.has(cle);
     const sel = etat.selection.type === type && (etat.selection.id || null) === (id || null);
@@ -392,16 +408,18 @@ function rendreArbre() {
       dataset: { type, id: id || '' }, onclick: () => { choisir(type, id); }, ondblclick: () => ouvrirNoeud(type, id), oncontextmenu: (e) => { e.preventDefault(); choisir(type, id); menuNoeud(e.clientX, e.clientY, type, id); } },
       h('span', { class: 'arbre-caret', onclick: (e) => { e.stopPropagation(); if (!a_enfants) return; etat.ouvert.has(cle) ? etat.ouvert.delete(cle) : etat.ouvert.add(cle); rendreArbre(); } }, a_enfants ? icone(ouvert ? 'bas' : 'droite', 12) : null),
       couleur ? h('span', { class: 'pastille', style: { background: couleur } }) : h('span', { class: 'arbre-ico' }, icone(ico || 'info', 14)),
-      h('span', { class: 'arbre-libelle' }, libelle), badge !== undefined && badge !== null ? h('span', { class: 'arbre-badge' }, badge) : null);
+      h('span', { class: 'arbre-libelle' }, libelle), badge !== undefined && badge !== null ? h('span', { class: 'arbre-badge' }, badge) : null,
+      ajout ? h('button', { class: 'arbre-action', type: 'button', title: ajout, 'aria-label': ajout, onclick: (e) => { e.stopPropagation(); const r = e.currentTarget.getBoundingClientRect(); menuNoeud(r.left, r.bottom + 2, 'zones'); } }, icone('plus', 12)) : null);
     racine.append(l);
     if (ouvert) enfants.forEach((e) => ligne({ ...e, profondeur: profondeur + 1 }));
   };
   const total = p.total;
   const nSites = etat.listeSites.length;
   ligne({ cle: 'projet', type: 'projet', libelle: p.nom, ico: 'dossier', profondeur: 0, badge: total ? entier(total.n_final) : null, titre: 'Projet', enfants: [
-    { cle: 'zones', type: 'zones', libelle: 'Zones d\'étude', ico: 'carte', badge: String(p.zones.length), enfants: p.zones.map((z) => ({
-      cle: 'z' + z.id, type: 'zone', id: z.id, libelle: z.nom, couleur: etat.config.morphologies[z.morphologie].couleur,
-      badge: z.erreur ? '!' : z.resultat ? entier(z.resultat.n_final) : '…', titre: `${etat.config.morphologies[z.morphologie].libelle} · ${fr(z.surface_km2, 2)} km²` })) },
+    { cle: 'zones', type: 'zones', libelle: 'Zones d\'étude', ico: 'carte', badge: String(p.zones.length), ajout: 'Nouvelle zone d\'étude', enfants: p.zones.map((z) => ({
+      cle: 'z' + z.id, type: 'zone', id: z.id, libelle: z.nom + (z.parametres && Object.keys(z.parametres).length ? ' ●' : ''), couleur: etat.config.morphologies[z.morphologie].couleur,
+      badge: z.erreur ? '!' : z.resultat ? entier(z.resultat.n_final) : '…',
+      titre: `${etat.config.morphologies[z.morphologie].libelle} · ${fr(z.surface_km2, 2)} km²` + (z.parametres && Object.keys(z.parametres).length ? ` · ${Object.keys(z.parametres).length} paramètre(s) radio propre(s)` : '') })) },
     { cle: 'hyp', type: 'hypotheses', libelle: 'Paramètres radio', ico: 'reglages' },
     { cle: 'resultats', type: 'resultats', libelle: 'Résultats', ico: 'graphique', badge: total ? entier(total.n_final) : null, enfants: [
       { cle: 'r-synthese', type: 'res', id: 'resultats', libelle: 'Synthèse par zone', ico: 'graphique' },
@@ -409,6 +427,8 @@ function rendreArbre() {
       { cle: 'r-bilan', type: 'res', id: 'bilan', libelle: 'Bilan de liaison', ico: 'graphique' },
       { cle: 'r-couv', type: 'res', id: 'couverture', libelle: 'Couverture', ico: 'graphique' },
       { cle: 'r-cap', type: 'res', id: 'capacite', libelle: 'Capacité', ico: 'graphique' },
+      { cle: 'r-couts', type: 'res', id: 'couts', libelle: 'Coûts', ico: 'graphique' },
+      { cle: 'r-freq', type: 'res', id: 'frequences', libelle: 'Fréquences', ico: 'graphique' },
     ] },
   ] });
 }
@@ -429,6 +449,7 @@ function menuNoeud(x, y, type, id) {
   if (type === 'zone') {
     menuContextuel(x, y, [
       { label: 'Propriétés…', key: 'Alt+Entrée', action: () => proprietesZone(id) },
+      { label: 'Paramètres radio de la zone…', action: () => proprietesZone(id, 'radio') },
       { label: 'Redéfinir la géométrie…', action: () => redefinirGeometrie(id) },
       { label: 'Zoom sur la zone', disabled: !(etat.projet.zones.find((z) => z.id === id) || {}).polygone, action: () => { montrerDoc('carte'); etat.carte.zoomZone(id); } },
       { label: 'Calculer', key: 'F5', action: () => calculerTout('manuel') }, sep,
@@ -515,8 +536,13 @@ async function graphiques() {
   const z = zoneDetail();
   if (!z || !z.resultat) { journal('warn', 'Sélectionnez une zone calculée pour afficher ses graphiques.'); return; }
   try {
-    const g = await appel('/api/graphiques', { ...z.resultat.params, autres_marges_db: z.resultat.autres_marges_db });
-    D.dialogueGraphiques(g, z.nom);
+    if (typeof window.Chart === 'undefined') {   // bibliothèque absente (hors ligne) : ancienne fenêtre de graphiques
+      const g = await appel('/api/graphiques', { ...z.resultat.params, autres_marges_db: z.resultat.autres_marges_db });
+      D.dialogueGraphiques(g, z.nom);
+      return;
+    }
+    montrerDoc('graphiques');
+    await pageGraphes.afficher(z.id);
   } catch (e) { journal('erreur', 'Graphiques impossibles : ' + e.message); }
 }
 async function rapportProjetPdf() {
@@ -670,8 +696,7 @@ function construireBarreOutils() {
   vider($('#toolbar')).append(
     b('nouveau', 'Nouveau projet', nouveauProjet), b('ouvrir', 'Ouvrir un projet (Ctrl+O)', ouvrirDepuisFichier), b('enregistrer', 'Enregistrer (Ctrl+S)', () => enregistrer(false), { requiert: 'projet' }),
     sep(), b('polygone', 'Dessiner une zone (polygone)', () => dessinerZone('poly'), { requiert: 'projet' }), b('rectangle', 'Dessiner une zone (rectangle)', () => dessinerZone('rect'), { requiert: 'projet' }),
-    b('etendue', 'Définir une zone avec précision : lieu, coordonnées, fichier', definirZonePrecise, { requiert: 'projet', libelle: 'Zone précise' }),
-    b('modifier', 'Saisir une surface', nouvelleZoneSaisie, { requiert: 'projet', libelle: 'Zone saisie' }), sep(),
+    sep(),
     b('reglages', 'Paramètres radio du projet', modifierHypotheses, { requiert: 'projet', libelle: 'Paramètres radio' }),
     b('calculer', 'Calculer tout (F5)', () => calculerTout('manuel'), { requiert: 'projet', primaire: true, libelle: 'Calculer' }), sep(),
     b('graphique', 'Graphiques d\'analyse de la zone', graphiques, { requiert: 'zone', libelle: 'Graphiques' }),
@@ -721,6 +746,9 @@ async function init() {
   ongletsDocs = new Onglets($('#docs'), { surChangement: (id) => {
     if (id === 'carte' && etat.carte) { etat.carte.init(); rendreCarte(); setTimeout(() => etat.carte.invalider(), 50); }
   } });
+  noeudGraphes = h('div', { class: 'graphes-conteneur' });
+  pageGraphes = new PageGraphiques(noeudGraphes, { projet: () => etat.projet,
+    donneesZone: (z) => appel('/api/graphiques', { ...z.resultat.params, autres_marges_db: z.resultat.autres_marges_db }) });
   noeudAccueil = h('div', { id: 'accueil', class: 'accueil' });
   ongletsDocs.ajouter('accueil', 'Accueil', noeudAccueil, { fermable: true });
   etat.carte = new Carte(conteneurCarte, {

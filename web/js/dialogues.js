@@ -90,7 +90,7 @@ function controle(c, valeur) {
 }
 
 /* ---------- Propriétés d'une zone ---------- */
-export function dialogueZone(zone, config, { nouvelle = false } = {}) {
+export function dialogueZone(zone, config, { nouvelle = false, hypotheses = null, autresZones = 0, onglet = 'general' } = {}) {
   return new Promise((resolve) => {
     const nom = h('input', { type: 'text', value: zone.nom, maxlength: '80', id: 'z-nom' });
     const morph = h('select', { id: 'z-morph' }, ...Object.entries(config.morphologies).map(([k, m]) => h('option', { value: k }, m.libelle)));
@@ -112,25 +112,71 @@ export function dialogueZone(zone, config, { nouvelle = false } = {}) {
     });
     majAide();
     const ligne = (lib, ctrl, plus) => h('label', { class: 'form-ligne' }, h('span', { class: 'form-lib' }, lib), h('span', { class: 'form-ctrl' }, ctrl, plus || null));
-    const contenu = h('div', { class: 'formulaire' },
+    const general = h('div', { class: 'formulaire' },
       ligne('Nom', nom),
       ligne('Morphologie', morph),
       ligne('Surface à dimensionner (km²)', surface, aireContour ? h('span', { class: 'discret' }, `contour : ${fr(aireContour, 3)} km² `, revenirContour) : null),
       ligne('Abonnés', abonnes),
       ligne('Marge de pénétration (dB)', pen, aidePen),
-      ligne('Notes', notes),
-      erreur);
+      ligne('Notes', notes));
+
+    /* Paramètres radio propres à la zone : une valeur différente de celle du projet devient une surcharge */
+    const champsRadio = [];
+    let toutes = null;
+    let pageRadio = null;
+    if (hypotheses) {
+      const projet = { ...config.hypotheses, ...hypotheses };
+      const permis = new Set(config.surchargeables || []);
+      pageRadio = h('div', { class: 'hyp-page' },
+        h('p', { class: 'note-form' }, 'Par défaut, la zone utilise les paramètres radio du projet. Modifiez une valeur pour qu\'elle soit propre à cette zone : le point ● signale une valeur différente du projet. La bande passante reste commune à tout le projet.'));
+      GROUPES_HYPOTHESES.forEach((g) => {
+        const champsG = g.champs.filter((c) => permis.has(c.k) && c.k in config.hypotheses);
+        if (!champsG.length) return;
+        const grille2 = h('div', { class: 'formulaire dense' });
+        champsG.forEach((c) => {
+          const ref = projet[c.k];
+          const valeur = zone.parametres && c.k in zone.parametres ? zone.parametres[c.k] : ref;
+          const ctrl = controle(c, valeur);
+          const marque = h('span', { class: 'marque-propre', title: 'Valeur propre à cette zone' }, '●');
+          const maj = () => { const v = parseFloat(ctrl.value); marque.hidden = !(isFinite(v) && Math.abs(v - ref) > 1e-12); };
+          ctrl.addEventListener('input', maj); ctrl.addEventListener('change', maj); maj();
+          const reset = h('button', { class: 'lien petit', type: 'button', title: 'Revenir à la valeur du projet', onclick: () => { ctrl.value = String(ref); maj(); } }, '↺');
+          champsRadio.push([c, ctrl, ref, maj]);
+          grille2.append(h('label', { class: 'form-ligne', title: c.aide || null }, h('span', { class: 'form-lib' }, marque, ' ', c.l),
+            h('span', { class: 'form-ctrl' }, ctrl, h('span', { class: 'unite' }, c.u || ''), reset)));
+        });
+        pageRadio.append(h('h4', null, g.titre), grille2);
+      });
+      const toutRetour = h('button', { class: 'btn petit', type: 'button', onclick: () => { champsRadio.forEach(([, ctrl, ref, maj]) => { ctrl.value = String(ref); maj(); }); } }, 'Revenir aux paramètres du projet');
+      toutes = autresZones > 0 ? h('input', { type: 'checkbox', id: 'z-tous' }) : null;
+      pageRadio.append(h('div', { class: 'actions-radio' }, toutRetour,
+        toutes ? h('label', { class: 'case-sans-zone' }, toutes, h('span', null, 'Appliquer ces paramètres propres à toutes les autres zones du projet')) : null));
+    }
+    const racine = h('div', { class: 'zone-onglets' });
+    const onglets = new Onglets(racine);
+    onglets.ajouter('general', 'Général', general);
+    if (pageRadio) onglets.ajouter('radio', 'Paramètres radio', pageRadio);
+    onglets.choisir(pageRadio && onglet === 'radio' ? 'radio' : 'general');
+    const contenu = h('div', null, racine, erreur);
     modale({
       titre: nouvelle ? 'Nouvelle zone d\'étude' : 'Propriétés de la zone',
-      contenu,
+      contenu, large: !!pageRadio,
       boutons: [{ label: 'Annuler', valeur: false }, { label: 'OK', primaire: true, action: () => {
         const n = nom.value.trim(), s = parseFloat(surface.value), a = parseFloat(abonnes.value), p = parseFloat(pen.value);
         const msg = !n ? 'Le nom est obligatoire.' : !(s > 0) ? 'La surface doit être strictement positive.'
           : !(Number.isInteger(a) && a >= 1) ? 'Le nombre d\'abonnés doit être un entier positif.'
           : !(p >= 0 && p <= 60) ? 'La marge de pénétration doit être comprise entre 0 et 60 dB.' : '';
-        if (msg) { erreur.textContent = msg; return false; }
+        if (msg) { onglets.choisir('general'); erreur.textContent = msg; return false; }
+        const surcharges = {};
+        for (const [c, ctrl, ref] of champsRadio) {
+          const v = parseFloat(ctrl.value);
+          const err = !isFinite(v) ? `Valeur invalide : ${c.l}.` : (c.min !== undefined && v < c.min) ? `${c.l} : minimum ${c.min}.` : (c.max !== undefined && v > c.max) ? `${c.l} : maximum ${c.max}.` : '';
+          if (err) { onglets.choisir('radio'); erreur.textContent = err; return false; }
+          if (Math.abs(v - ref) > 1e-12) surcharges[c.k] = v;
+        }
         Object.assign(zone, { nom: n, morphologie: morph.value, surface_km2: s, n_abonnes: a, penetration_db: p, notes: notes.value });
-        resolve(true);
+        if (hypotheses) zone.parametres = surcharges;
+        resolve(toutes && toutes.checked ? 'tous' : true);
       } }],
       surFermeture: (v) => { if (v !== undefined && v !== false) return; resolve(false); },
     });

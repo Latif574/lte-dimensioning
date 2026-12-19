@@ -81,6 +81,14 @@ sur la surface totale, car chaque zone arrondit vers le haut.
   Le nombre de sites vient de cette surface ; leur position sur la carte reste indicative.
 - **Rapport PDF du projet** (`src/rapport_projet.py`) et **export Excel** (`src/export_excel.py`, nécessite openpyxl) : toutes les zones, les coûts et les fréquences.
 
+## Paramètres radio par zone, graphiques
+
+- **Paramètres propres à une zone** : propriétés de la zone > onglet Paramètres radio. Une valeur différente de celle du projet devient une surcharge
+  (repérée par un point dans l'explorateur) ; la bande passante reste commune au projet. « Appliquer à toutes les zones » copie les surcharges ;
+  modifier un paramètre du projet propose de remplacer les valeurs propres des zones concernées.
+- **Page Graphiques** (menu Rapport ou barre d'outils) : un graphique à la fois, infobulle au survol, export PNG, graphiques de zone et de projet
+  (sites par zone, CAPEX, spectre). Elle utilise Chart.js chargé depuis un CDN ; hors connexion, l'ancienne fenêtre de graphiques reste disponible.
+
 ## Prévu ensuite
 
 Qualité de service, annuler/rétablir.

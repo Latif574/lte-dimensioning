@@ -32,12 +32,23 @@ def cout_site(c, n_secteurs):
     return c["cout_site_base_k"] + n_secteurs * c["cout_secteur_k"] + c["cout_genie_civil_k"] + c["cout_transmission_k"]
 
 
-def calculer_couts(n_sites, n_secteurs, bande_mhz, n_abonnes, hypotheses=None, sites_par_zone=None):
-    """CAPEX, OPEX annuel et coût total sur l'horizon pour n_sites sites identiques."""
+def calculer_couts(n_sites, n_secteurs, bande_mhz, n_abonnes, hypotheses=None, sites_par_zone=None, secteurs_par_zone=None):
+    """CAPEX, OPEX annuel et coût total sur l'horizon.
+
+    secteurs_par_zone : {id de zone: secteurs par site} quand les zones n'ont pas toutes le même nombre de secteurs.
+    """
     c = {**COUTS_DEFAUT, **{k: v for k, v in (hypotheses or {}).items() if k in COUTS_DEFAUT}}
     valider(c)
-    unitaire = cout_site(c, n_secteurs)
-    equipements_gc = n_sites * unitaire
+    par_zone = sites_par_zone or {}
+    secteurs = secteurs_par_zone or {}
+    ns = lambda zid: secteurs.get(zid, n_secteurs)
+    if par_zone:
+        total_secteurs = sum(n * ns(zid) for zid, n in par_zone.items())
+        equipements_gc = sum(n * cout_site(c, ns(zid)) for zid, n in par_zone.items())
+    else:
+        total_secteurs = n_sites * n_secteurs
+        equipements_gc = n_sites * cout_site(c, n_secteurs)
+    unitaire = equipements_gc / n_sites if n_sites else cout_site(c, n_secteurs)
     licence = c["licence_k_par_mhz"] * bande_mhz
     capex = equipements_gc + licence
     opex_site = c["opex_loyer_k"] + c["opex_energie_k"] + c["opex_transmission_k"]
@@ -47,15 +58,16 @@ def calculer_couts(n_sites, n_secteurs, bande_mhz, n_abonnes, hypotheses=None, s
     total = capex + opex * horizon
     lignes = [
         {"poste": "CAPEX : eNodeB (base du site)", "quantite": n_sites, "unitaire_k": c["cout_site_base_k"], "total_k": n_sites * c["cout_site_base_k"]},
-        {"poste": "CAPEX : secteurs (radio + antenne)", "quantite": n_sites * n_secteurs, "unitaire_k": c["cout_secteur_k"], "total_k": n_sites * n_secteurs * c["cout_secteur_k"]},
+        {"poste": "CAPEX : secteurs (radio + antenne)", "quantite": total_secteurs, "unitaire_k": c["cout_secteur_k"], "total_k": total_secteurs * c["cout_secteur_k"]},
         {"poste": "CAPEX : génie civil et pylône", "quantite": n_sites, "unitaire_k": c["cout_genie_civil_k"], "total_k": n_sites * c["cout_genie_civil_k"]},
         {"poste": "CAPEX : transmission", "quantite": n_sites, "unitaire_k": c["cout_transmission_k"], "total_k": n_sites * c["cout_transmission_k"]},
         {"poste": "CAPEX : licence de spectre (par MHz)", "quantite": bande_mhz, "unitaire_k": c["licence_k_par_mhz"], "total_k": licence},
         {"poste": "OPEX / an : loyer, énergie, transmission", "quantite": n_sites, "unitaire_k": opex_site, "total_k": n_sites * opex_site},
         {"poste": "OPEX / an : maintenance", "quantite": c["opex_maintenance_pct"], "unitaire_k": None, "total_k": maintenance},
     ]
-    zones = [{"id": zid, "n_sites": n, "capex_k": n * unitaire, "opex_an_k": n * opex_site + n * unitaire * c["opex_maintenance_pct"] / 100}
-             for zid, n in (sites_par_zone or {}).items()]
+    zones = [{"id": zid, "n_sites": n, "capex_k": n * cout_site(c, ns(zid)),
+              "opex_an_k": n * opex_site + n * cout_site(c, ns(zid)) * c["opex_maintenance_pct"] / 100}
+             for zid, n in par_zone.items()]
     return {
         "n_sites": n_sites, "cout_site_k": unitaire, "licence_k": licence,
         "capex_k": capex, "opex_an_k": opex, "horizon_ans": horizon, "total_horizon_k": total,

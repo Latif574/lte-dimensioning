@@ -12,7 +12,7 @@ export function nouvelleZone(config, partiel = {}) {
     id: uid('z'), nom: base.nom, morphologie: morph,
     surface_km2: base.surface_km2, n_abonnes: base.n_abonnes,
     penetration_db: config.morphologies[morph].penetration_db,
-    polygone: null, notes: '', ...partiel,
+    polygone: null, notes: '', parametres: {}, ...partiel,
   };
 }
 
@@ -70,6 +70,12 @@ export function charger(texte, config) {
     zone.n_abonnes = Math.round(nombre(z.n_abonnes, config.zone.n_abonnes));
     zone.penetration_db = nombre(z.penetration_db, config.morphologies[morph].penetration_db);
     zone.notes = typeof z.notes === 'string' ? z.notes.slice(0, 2000) : '';
+    zone.parametres = {};
+    if (z.parametres && typeof z.parametres === 'object') {
+      for (const cle of (config.surchargeables || [])) {
+        if (typeof z.parametres[cle] === 'number' && isFinite(z.parametres[cle])) zone.parametres[cle] = z.parametres[cle];
+      }
+    }
     if (Array.isArray(z.polygone) && z.polygone.length >= 3 && z.polygone.length <= MAX_POINTS
         && z.polygone.every((pt) => Array.isArray(pt) && pt.length === 2 && isFinite(pt[0]) && isFinite(pt[1])
           && Math.abs(pt[0]) <= 90 && Math.abs(pt[1]) <= 180)) {

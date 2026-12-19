@@ -257,3 +257,28 @@ table.evenements td:last-child { white-space: normal; }
 #tables.obsolete .tableau { opacity: .55; }
 .tb-btn.a-calculer { box-shadow: 0 0 0 3px rgba(230, 160, 20, .55); }
 .surface-dim { margin-top: 10px; }
+
+.marque-propre { color: #e6a014; font-size: 11px; }
+.actions-radio { display: flex; align-items: center; gap: 16px; margin-top: 12px; flex-wrap: wrap; }
+.zone-onglets .hyp-page { max-height: 52vh; overflow: auto; padding-right: 6px; }
+
+.arbre-action { border: 0; background: transparent; color: var(--discret); cursor: pointer; padding: 2px 4px; border-radius: 4px; margin-left: 4px; display: inline-flex; }
+.arbre-action:hover { background: var(--survol); color: var(--texte); }
+.onglet.obsolete::after { content: ''; display: inline-block; width: 7px; height: 7px; border-radius: 50%; background: #e6a014; margin-left: 6px; }
+
+/* Page Graphiques */
+.graphes-conteneur { background: var(--panneau); }
+.graphes { display: flex; height: 100%; min-height: 0; }
+.graphes-menu { width: 250px; flex: none; border-right: 1px solid var(--bordure); padding: 14px 12px; overflow: auto; background: var(--panneau2); }
+.graphes-menu h3 { margin: 0 0 10px; font-size: 14px; }
+.graphes-zone { display: flex; flex-direction: column; gap: 4px; margin-bottom: 12px; font-size: 12px; }
+.graphe-item { display: block; width: 100%; text-align: left; padding: 9px 10px; border-radius: 6px; border: 1px solid transparent; background: transparent; color: inherit; cursor: pointer; margin-bottom: 4px; font: inherit; }
+.graphe-item:hover { background: var(--survol); }
+.graphe-item.actif { background: var(--panneau); border-color: var(--accent); font-weight: 600; }
+.graphe-item.vide { opacity: .55; }
+.graphes-vue { flex: 1; min-width: 0; padding: 16px 22px 18px; display: flex; flex-direction: column; }
+.graphes-entete { display: flex; justify-content: space-between; align-items: flex-start; gap: 16px; }
+.graphes-entete h3 { margin: 0 0 4px; font-size: 17px; }
+.graphes-entete p { margin: 0 0 10px; max-width: 760px; }
+.graphes-toile { position: relative; flex: 1; min-height: 240px; }
+.graphes-vide { color: var(--discret); padding: 30px 4px; }

@@ -28,9 +28,9 @@ def ci_indicatif_db(k, exposant):
     return 10 * math.log10(distance_reutilisation(k) ** exposant / 6)
 
 
-def plan_frequences(n_sites, n_secteurs, bande_mhz, bande_totale_mhz, motif, exposant, sinr_moyen_db):
+def plan_frequences(n_sites, n_secteurs, bande_mhz, bande_totale_mhz, motif, exposant, sinr_moyen_db, n_cellules=None):
     valider(bande_totale_mhz, motif, bande_mhz)
-    cellules = n_sites * n_secteurs
+    cellules = n_cellules if n_cellules is not None else n_sites * n_secteurs
     options = []
     for k in MOTIFS:
         ci = ci_indicatif_db(k, exposant)
