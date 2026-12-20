@@ -98,6 +98,20 @@ export function fabriquerGraphiques({ g, zone, projet }, c = { texte: '#1f2937',
     });
   }
 
+  if (g && g.qos) {
+    const q = g.qos;
+    const verticales = [{ x: q.actuel, couleur: PALETTE.orange, label: `${tr('Zone')} : ${entier(q.actuel)} ${tr('sites')}` }];
+    const o8 = base(c, { xTitre: tr('Nombre de sites'), yTitre: tr('Blocage (%)'), verticales });
+    o8.plugins.tooltip.callbacks = { title: (it) => `${entier(it[0].parsed.x)} ${tr('sites')}`, label: (it) => ` ${it.dataset.label} : ${fr(it.parsed.y, 2)} %` };
+    o8.scales.x.ticks.callback = (v) => entier(v);
+    const jeux = [{ label: tr('Blocage (Erlang B)'), data: pts(q.x, q.y), borderColor: PALETTE.violet, backgroundColor: alpha(PALETTE.violet, 0.14), fill: true, tension: 0.25, pointRadius: 0, pointHoverRadius: 5, borderWidth: 2.5 }];
+    if (q.cible > 0) jeux.push({ label: tr('Blocage visé'), data: pts(q.x, q.x.map(() => q.cible)), borderColor: PALETTE.rouge, borderDash: [7, 5], borderWidth: 2, pointRadius: 0, fill: false });
+    liste.push({
+      id: 'qos', titre: tr('Blocage selon le nombre de sites'), aide: tr('Plus il y a de sites, moins chaque cellule est chargée et moins un utilisateur risque de ne pas trouver de ressource (loi d\'Erlang B). Le trait orange est le nombre de sites de la zone.'),
+      config: { type: 'line', plugins: [pluginLignes], options: o8, data: { datasets: jeux } },
+    });
+  }
+
   if (g && g.bandes) {
     const bd = g.bandes.bandes, act = g.bandes.actuelle;
     const o7 = base(c, { xTitre: tr('Bande de fréquence (MHz)'), yTitre: tr('Sites'), lineaire: false });

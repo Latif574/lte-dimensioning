@@ -39,6 +39,7 @@ LABELS = {
     "prb_bord_dl": ("PRB du bord de cellule (DL)", "PRB"),
     "efficacite_ul": ("Efficacité spectrale UL", "bit/s/Hz"),
     "ul_part_trafic": ("Trafic UL / trafic DL", ""),
+    "blocage_max_pct": ("Blocage maximal visé (0 = non utilisé)", "%"),
 }
 
 HYPOTHESES = [

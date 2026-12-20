@@ -13,6 +13,7 @@ export const GROUPES_HYPOTHESES = [
     champ('part_heure_chargee', 'Part du trafic en heure chargée', '', { min: 0.001, max: 1, step: 0.01 }),
     champ('debit_dl_user_mbps', 'Débit cible DL par utilisateur', 'Mbit/s', { min: 0.01, step: 0.1, aide: 'Débit visé pour un utilisateur actif ; sert au nombre d\'utilisateurs par cellule.' }),
     champ('debit_ul_user_mbps', 'Débit cible UL par utilisateur', 'Mbit/s', { min: 0.01, step: 0.05 }),
+    champ('blocage_max_pct', 'Blocage maximal visé (0 = non utilisé)', '%', { min: 0, max: 49, step: 0.5, aide: 'Qualité de service : probabilité maximale qu\'un utilisateur ne trouve pas de ressource au débit cible (loi d\'Erlang B). 0 : critère non utilisé, la qualité est seulement indiquée.' }),
     champ('overbooking', 'Overbooking (0 = automatique)', '', { min: 0, step: 1, aide: 'Nombre d\'abonnés par utilisateur actif. 0 : débit cible / trafic par abonné.' }),
   ] },
   { titre: 'Radio', champs: [
@@ -292,6 +293,7 @@ export function aideRaccourcis() {
 
 /* Nouveautés, du plus récent au plus ancien : permet de vérifier d'un coup d'œil qu'on exécute bien la bonne version. */
 const NOUVEAUTES = [
+  ['Qualité de service, scénarios, rapport de zone court', 'Onglet Qualité de service (blocage d\'Erlang B, débit au bord) ; Dimensionnement > Comparer des scénarios ; rapport PDF d\'une zone en 6 pages.'],
   ['Abonnés à saisir', 'Le nombre d\'abonnés n\'est plus pré-rempli (nouveau projet et nouvelle zone) ; l\'import de fichier explique ce que contient le fichier.'],
   ['Excel : feuille Coûts lisible', 'Camembert du CAPEX avec pourcentages dans les parts et noms dans la légende.'],
   ['Bandes de fréquences', 'Choix de la bande (700 à 2600 MHz) par projet ou par zone ; Okumura-Hata sous 1500 MHz ; nouveau graphique « Sites selon la bande ».'],

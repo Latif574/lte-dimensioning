@@ -4,6 +4,7 @@ Structure : page de garde, sommaire, résumé, contexte, méthode, hypothèses, 
 capacité, analyse de sensibilité, coûts, fréquences, limites et recommandations, annexes (formules, validation du TD).
 """
 import io
+import itertools
 import math
 from datetime import datetime
 from xml.sax.saxutils import escape
@@ -114,6 +115,15 @@ def recommandations(calcul, zones):
         if gains:
             liste.append("<b>Bande plus basse</b> : une fréquence basse porte plus loin, donc moins de sites de couverture. " + " ; ".join(gains)
                          + ". La capacité ne dépend pas de la fréquence : elle limite le gain. Il faut aussi que le spectre en 800 MHz soit disponible.")
+    saturees = [z for z in ok if z["res"]["qos_charge_pct"] >= 100 and z["res"]["qos_cible_pct"] <= 0]
+    if saturees:
+        liste.append(f"<b>Qualité de service ({', '.join(nom(z) for z in saturees)})</b> : la charge des cellules atteint ou dépasse 100 % "
+                     f"(blocage de {fr(max(z['res']['qos_blocage_pct'] for z in saturees), 0)} % au plus). Le critère de capacité par débit moyen est respecté, pas la qualité de service ; "
+                     "fixer un blocage maximal visé (2 % par exemple) dimensionne sur la qualité.")
+    sous_cible = [z for z in ok if not z["res"]["bord_dl_ok"] and not z["res"]["params"].get("bord_auto")]
+    if sous_cible:
+        liste.append(f"<b>Débit au bord de cellule ({', '.join(nom(z) for z in sous_cible)})</b> : le SINR requis saisi donne un débit inférieur à la cible. "
+                     "Activer « SINR requis déduit du débit cible » dimensionne la couverture sur le débit visé.")
     if capacite:
         liste.append(f"<b>Zones contraintes par la capacité ({', '.join(nom(z) for z in capacite)})</b> : une bande plus large, une meilleure efficacité spectrale "
                      "(MIMO, modulation) ou une baisse du trafic par abonné réduirait le besoin.")
@@ -136,8 +146,9 @@ def recommandations(calcul, zones):
 
 
 # ---------------------------------------------------------------- construction
-def build_pdf_projet(nom_projet, zones_entree, calcul, hypotheses_morphologies=None):
-    """calcul : résultat de server.calculer_projet. Renvoie le PDF (octets)."""
+def build_pdf_projet(nom_projet, zones_entree, calcul, hypotheses_morphologies=None, comparaison=None, court=False):
+    """calcul : résultat de server.calculer_projet. Renvoie le PDF (octets).
+    comparaison : résultat de server.comparer_scenarios (section facultative). court : rapport d'une seule zone (environ 5 pages)."""
     m = _importer()
     colors, A4, cm = m["colors"], m["A4"], m["cm"]
     Paragraph, Spacer, Table, TableStyle, PageBreak, KeepTogether = m["Paragraph"], m["Spacer"], m["Table"], m["TableStyle"], m["PageBreak"], m["KeepTogether"]
@@ -300,267 +311,371 @@ def build_pdf_projet(nom_projet, zones_entree, calcul, hypotheses_morphologies=N
             d.add(String(hgt + 10, y + 1, f"{e} : {_m(v)} ({fr(100 * v / tot, 1)} %)", fontName="Helvetica", fontSize=8.5, fillColor=C("#1F2937")))
         return d
 
-    # --- sections ------------------------------------------------------------
-    histoire = []
-    sommaire = TableOfContents()
-    sommaire.levelStyles = [st["toc1"], st["toc2"]]
-    sommaire.dotsMinLevel = 0
+    CLES_COURT = ("f_mhz", "bande_mhz", "hb_m", "hm_m", "n_secteurs", "efficacite", "trafic_abonne_mbps", "debit_dl_user_mbps", "dl_ptx_dbm", "ul_ptx_dbm", "blocage_max_pct")
 
-    histoire += [NextPageTemplate("normal"), PageBreak()]
-    histoire += [H1("Sommaire"), sommaire, PageBreak()]
+    def saut():
+        return CondPageBreak(7 * cm) if court else PageBreak()
 
-    # 1. Résumé
-    histoire.append(H1("1. Résumé"))
-    for ph in texte_resume(nom_projet, calcul, zones_entree):
-        histoire.append(P(ph))
-    lignes = [["Indicateur", "Valeur"],
-              ["Zones d'étude", fr(total["n_zones"], 0)], ["Surface totale", f"{fr(total['surface_km2'], 1)} km²"], ["Abonnés", fr(total["n_abonnes"], 0)],
-              ["Sites imposés par la couverture", fr(total["n_couv"], 0)], ["Sites imposés par la capacité", fr(total["n_cap"], 0)], ["Nombre de sites retenu", fr(total["n_final"], 0)]]
-    if couts_ok:
-        lignes += [["CAPEX", _m(couts_["capex_k"])], [f"Coût total sur {couts_['horizon_ans']} an(s)", _m(couts_["total_horizon_k"])]]
-    histoire.append(KeepTogether([H2("Chiffres clés"), tableau(lignes, [11, 6.4], num=(1,))]))
-    ok_n = len(ok)
-    if ok_n:
-        histoire.append(Spacer(1, 6))
-        histoire.append(P(f"Les {fr(total['n_final'], 0)} sites retenus sont la somme des sites de chaque zone : chaque zone arrondit son résultat à l'entier supérieur, "
-                          "le total peut donc dépasser de quelques sites un calcul unique sur la surface totale.", "enc"))
-    histoire.append(PageBreak())
+    def histoire_pdf():
+        num, fig = itertools.count(1), itertools.count(1)
+        # --- sections ------------------------------------------------------------
+        histoire = []
+        sommaire = TableOfContents()
+        sommaire.levelStyles = [st["toc1"], st["toc2"]]
+        sommaire.dotsMinLevel = 0
 
-    # 2. Contexte
-    histoire.append(H1("2. Contexte et périmètre"))
-    histoire.append(P("Ce travail s'inscrit dans le projet 6 du cours d'ingénierie des réseaux mobiles (ESP/UCAD). L'objectif est d'estimer, pour une ou plusieurs zones, "
-                      "le nombre de sites LTE (eNodeB) nécessaires, ainsi que le coût et le spectre associés. Le dimensionnement se place en amont de la planification radio : "
-                      "il repose sur des formules et des modèles statistiques, pas sur une simulation du terrain."))
-    histoire.append(H2("Ce que fait l'outil"))
-    for t in ["Bilan de liaison descendant et montant, avec marges de shadowing, de pénétration et d'interférence.",
-              "Propagation par les modèles de Hata choisis selon la bande : Okumura-Hata sous 1 500 MHz, COST231-Hata de 1 500 à 2 000 MHz (extrapolé au-delà), corrigés selon l'environnement (urbain, suburbain, rural).",
-              "Nombre de sites imposé par la couverture, puis par la capacité ; le plus grand des deux est retenu.",
-              "Coûts d'investissement (CAPEX) et d'exploitation (OPEX), répartition des fréquences par motif de réutilisation."]:
-        histoire.append(Paragraph(t, st["p"], bulletText="•"))
-    histoire.append(H2("Ce qu'il ne fait pas"))
-    for t in ["Pas de prédiction de couverture sur le terrain (relief, bâti, cartes de champ) ni de placement optimisé des sites.",
-              "Pas d'affectation des fréquences cellule par cellule ni de planification des interférences.",
-              "Les sites affichés sur la carte sont placés sur un réseau hexagonal, à titre indicatif."]:
-        histoire.append(Paragraph(t, st["p"], bulletText="•"))
+        histoire += [NextPageTemplate("normal"), PageBreak()]
+        if not court:
+            histoire += [H1("Sommaire"), sommaire, PageBreak()]
 
-    # 3. Méthode
-    histoire.append(H1("3. Méthode de dimensionnement"))
-    histoire.append(P("Le nombre de sites résulte d'une chaîne de calcul en cinq étapes, appliquée séparément à chaque zone puis additionnée."))
-    etapes = [("1. Bilan de liaison", "On calcule l'affaiblissement maximal admissible (MAPL) dans chaque sens à partir des puissances, gains, pertes, de la sensibilité du récepteur et des marges. Le sens le plus faible limite la portée."),
-              ("2. Propagation", "Un modèle de Hata relie l'affaiblissement à la distance : Okumura-Hata sous 1 500 MHz (700, 800, 900 MHz), COST231-Hata de 1 500 à 2 000 MHz (1 800 MHz), extrapolé au-delà (2 100, 2 600 MHz). En l'inversant pour le MAPL retenu, on obtient le rayon de cellule."),
-              ("3. Couverture", "Un site tri-sectoriel couvre environ 1,95 R² : le nombre de sites de couverture est la surface de la zone divisée par cette surface, arrondie à l'entier supérieur."),
-              ("4. Capacité", "Le débit d'une cellule est la bande passante multipliée par l'efficacité spectrale moyenne. Le nombre de sites de capacité est le trafic demandé en heure chargée divisé par le débit d'un site."),
-              ("5. Résultat", "Le nombre de sites est le maximum entre la couverture et la capacité.")]
-    histoire.append(tableau([["Étape", "Principe"]] + [[a, b] for a, b in etapes], [3.6, 13.8]))
-    if ok:
-        z0 = max(ok, key=lambda z: z["res"]["n_final"])
-        r, p = z0["res"], z0["res"]["params"]
-        histoire.append(H2(f"Application numérique : zone « {_e(_nom_zone(zones_entree, z0['id']))} »"))
-        for f in [f"Sensibilité DL = -174 + 10 log10({fr(p['bande_mhz'] * 1e6, 0)}) + {fr(p['dl_nf_db'], 1)} + {fr(r['sinr_dl_utilise'], 1)} = {fr(r['sensibilite_dl'], 1)} dBm",
-                  f"MAPL DL = {fr(p['dl_ptx_dbm'], 0)} + {fr(p['dl_gain_db'], 0)} - {fr(p['dl_pertes_db'], 0)} + {fr(p['dl_div_db'], 0)} - ({fr(r['sensibilite_dl'], 1)}) - {fr(p['marges_db'], 0)} = {fr(r['mapl_dl'], 1)} dB",
-                  f"MAPL UL = {fr(r['mapl_ul'], 1)} dB  ->  MAPL retenu = {fr(r['mapl'], 1)} dB",
-                  f"Rayon = 10^(({fr(r['mapl'], 1)} - {fr(r['k'], 1)}) / {fr(r['b'], 1)}) = {fr(r['rayon_km'], 3)} km",
-                  f"Surface d'un site = 1,95 x {fr(r['rayon_km'], 3)}² = {fr(r['surface_site_km2'], 3)} km²   (couverture : {fr(r['n_couv'], 0)} sites)",
-                  f"Débit d'un site = {p['n_secteurs']} x {fr(p['bande_mhz'], 0)} MHz x {fr(r['efficacite_utilisee'], 2)} bit/s/Hz = {fr(r['debit_site_mbps'], 1)} Mbit/s   (capacité : {fr(r['n_cap'], 0)} sites)"]:
-            histoire.append(Paragraph(f.replace("<", "&lt;"), st["form"]))
-    histoire.append(PageBreak())
+        # 1. Résumé
+        histoire.append(H1(f"{next(num)}. Résumé"))
+        for ph in texte_resume(nom_projet, calcul, zones_entree):
+            histoire.append(P(ph))
+        lignes = [["Indicateur", "Valeur"],
+                  ["Zones d'étude", fr(total["n_zones"], 0)], ["Surface totale", f"{fr(total['surface_km2'], 1)} km²"], ["Abonnés", fr(total["n_abonnes"], 0)],
+                  ["Sites imposés par la couverture", fr(total["n_couv"], 0)], ["Sites imposés par la capacité", fr(total["n_cap"], 0)], ["Nombre de sites retenu", fr(total["n_final"], 0)]]
+        if couts_ok:
+            lignes += [["CAPEX", _m(couts_["capex_k"])], [f"Coût total sur {couts_['horizon_ans']} an(s)", _m(couts_["total_horizon_k"])]]
+        if not court:
+            histoire.append(KeepTogether([H2("Chiffres clés"), tableau(lignes, [11, 6.4], num=(1,))]))
+        ok_n = len(ok)
+        if ok_n and not court:
+            histoire.append(Spacer(1, 6))
+            histoire.append(P(f"Les {fr(total['n_final'], 0)} sites retenus sont la somme des sites de chaque zone : chaque zone arrondit son résultat à l'entier supérieur, "
+                              "le total peut donc dépasser de quelques sites un calcul unique sur la surface totale.", "enc"))
+        histoire.append(saut())
 
-    # 4. Hypothèses
-    histoire.append(H1("4. Hypothèses"))
-    if ok:
-        p0 = ok[0]["res"]["params"]
-        histoire.append(P("Les paramètres radio ci-dessous sont communs à toutes les zones, sauf mention contraire. Les marges de pénétration et la correction de ville dépendent de la morphologie de chaque zone."))
-        lignes = [["Paramètre", "Valeur", "Unité"]]
-        for cle, (lib, unite) in LABELS.items():
-            if cle in p0 and cle not in ZONE_SEULEMENT:
-                v = p0[cle]
-                lignes.append([lib, fr(v, 2 if isinstance(v, float) and not float(v).is_integer() else 0), unite])
-        histoire.append(tableau(lignes, [10, 4, 3.4], num=(1,)))
-        propres = [(z, z["res"]["surcharges"]) for z in ok if z["res"].get("surcharges")]
-        if propres:
-            histoire.append(H2("Paramètres propres à certaines zones"))
-            for z, cles in propres:
-                detail = ", ".join(f"{_bas(LABELS.get(k, (k, ''))[0])} = {fr(z['res']['params'][k], 2 if not float(z['res']['params'][k]).is_integer() else 0)} {LABELS.get(k, ('', ''))[1]}".strip() for k in cles if k in z["res"]["params"])
-                histoire.append(Paragraph(f"<b>{_e(_nom_zone(zones_entree, z['id']))}</b> : {_e(detail)}.", st["p"], bulletText="•"))
-        histoire.append(H2("Morphologies des zones"))
-        lignes = [["Zone", "Morphologie", "Fréquence et modèle de propagation", "Marges totales (dB)"]]
-        for z in ok:
-            ze = next((x for x in zones_entree if str(x.get("id")) == z["id"]), {})
-            lignes.append([_nom_zone(zones_entree, z["id"]), morph.get(ze.get("morphologie"), {}).get("libelle", ze.get("morphologie", "")),
-                           f"{fr(z['res']['params']['f_mhz'], 0)} MHz : {z['res'].get('modele', 'COST231-Hata')}, {TYPES_ZONE.get(z['res']['params']['type_zone'], '')}", fr(z["res"]["params"]["marges_db"], 0)])
-        histoire.append(tableau(lignes, [3.6, 3.2, 8, 2.6], num=(3,)))
-    histoire.append(CondPageBreak(11 * cm))
+        if not court:
+            # 2. Contexte
+            histoire.append(H1(f"{next(num)}. Contexte et périmètre"))
+            histoire.append(P("Ce travail s'inscrit dans le projet 6 du cours d'ingénierie des réseaux mobiles (ESP/UCAD). L'objectif est d'estimer, pour une ou plusieurs zones, "
+                              "le nombre de sites LTE (eNodeB) nécessaires, ainsi que le coût et le spectre associés. Le dimensionnement se place en amont de la planification radio : "
+                              "il repose sur des formules et des modèles statistiques, pas sur une simulation du terrain."))
+            histoire.append(H2("Ce que fait l'outil"))
+            for t in ["Bilan de liaison descendant et montant, avec marges de shadowing, de pénétration et d'interférence.",
+                      "Propagation par les modèles de Hata choisis selon la bande : Okumura-Hata sous 1 500 MHz, COST231-Hata de 1 500 à 2 000 MHz (extrapolé au-delà), corrigés selon l'environnement (urbain, suburbain, rural).",
+                      "Nombre de sites imposé par la couverture, puis par la capacité ; le plus grand des deux est retenu.",
+                      "Coûts d'investissement (CAPEX) et d'exploitation (OPEX), répartition des fréquences par motif de réutilisation."]:
+                histoire.append(Paragraph(t, st["p"], bulletText="•"))
+            histoire.append(H2("Ce qu'il ne fait pas"))
+            for t in ["Pas de prédiction de couverture sur le terrain (relief, bâti, cartes de champ) ni de placement optimisé des sites.",
+                      "Pas d'affectation des fréquences cellule par cellule ni de planification des interférences.",
+                      "Les sites affichés sur la carte sont placés sur un réseau hexagonal, à titre indicatif."]:
+                histoire.append(Paragraph(t, st["p"], bulletText="•"))
 
-    # 5. Résultats par zone
-    histoire.append(H1("5. Résultats par zone"))
-    lignes = [["Zone", "Morph.", "Surface (km²)", "Abonnés", "MAPL (dB)", "Rayon (km)", "Sites couv.", "Sites cap.", "Sites total", "Limité par"]]
-    for z in calcul["zones"]:
-        ze = next((x for x in zones_entree if str(x.get("id")) == z["id"]), {})
-        lib = morph.get(ze.get("morphologie"), {}).get("libelle", ze.get("morphologie", ""))
-        if z["ok"]:
-            r = z["res"]
-            lignes.append([_e(_nom_zone(zones_entree, z["id"])), lib, fr(r["params"]["zone_km2"], 2), fr(r["params"]["n_abonnes"], 0), fr(r["mapl"], 1), fr(r["rayon_km"], 3),
-                           fr(r["n_couv"], 0), fr(r["n_cap"], 0), f"<b>{fr(r['n_final'], 0)}</b>", r["limitant"]])
+        # 3. Méthode
+        histoire.append(H1(f"{next(num)}. Méthode de dimensionnement"))
+        histoire.append(P("Le nombre de sites résulte d'une chaîne de calcul en cinq étapes, appliquée séparément à chaque zone puis additionnée."))
+        etapes = [("1. Bilan de liaison", "On calcule l'affaiblissement maximal admissible (MAPL) dans chaque sens à partir des puissances, gains, pertes, de la sensibilité du récepteur et des marges. Le sens le plus faible limite la portée."),
+                  ("2. Propagation", "Un modèle de Hata relie l'affaiblissement à la distance : Okumura-Hata sous 1 500 MHz (700, 800, 900 MHz), COST231-Hata de 1 500 à 2 000 MHz (1 800 MHz), extrapolé au-delà (2 100, 2 600 MHz). En l'inversant pour le MAPL retenu, on obtient le rayon de cellule."),
+                  ("3. Couverture", "Un site tri-sectoriel couvre environ 1,95 R² : le nombre de sites de couverture est la surface de la zone divisée par cette surface, arrondie à l'entier supérieur."),
+                  ("4. Capacité", "Le débit d'une cellule est la bande passante multipliée par l'efficacité spectrale moyenne. Le nombre de sites de capacité est le trafic demandé en heure chargée divisé par le débit d'un site."),
+                  ("5. Résultat", "Le nombre de sites est le maximum entre la couverture et la capacité.")]
+        histoire.append(tableau([["Étape", "Principe"]] + [[a, b] for a, b in etapes], [3.6, 13.8]))
+        if ok:
+            z0 = max(ok, key=lambda z: z["res"]["n_final"])
+            r, p = z0["res"], z0["res"]["params"]
+            histoire.append(H2(f"Application numérique : zone « {_e(_nom_zone(zones_entree, z0['id']))} »"))
+            for f in [f"Sensibilité DL = -174 + 10 log10({fr(p['bande_mhz'] * 1e6, 0)}) + {fr(p['dl_nf_db'], 1)} + {fr(r['sinr_dl_utilise'], 1)} = {fr(r['sensibilite_dl'], 1)} dBm",
+                      f"MAPL DL = {fr(p['dl_ptx_dbm'], 0)} + {fr(p['dl_gain_db'], 0)} - {fr(p['dl_pertes_db'], 0)} + {fr(p['dl_div_db'], 0)} - ({fr(r['sensibilite_dl'], 1)}) - {fr(p['marges_db'], 0)} = {fr(r['mapl_dl'], 1)} dB",
+                      f"MAPL UL = {fr(r['mapl_ul'], 1)} dB  ->  MAPL retenu = {fr(r['mapl'], 1)} dB",
+                      f"Rayon = 10^(({fr(r['mapl'], 1)} - {fr(r['k'], 1)}) / {fr(r['b'], 1)}) = {fr(r['rayon_km'], 3)} km",
+                      f"Surface d'un site = 1,95 x {fr(r['rayon_km'], 3)}² = {fr(r['surface_site_km2'], 3)} km²   (couverture : {fr(r['n_couv'], 0)} sites)",
+                      f"Débit d'un site = {p['n_secteurs']} x {fr(p['bande_mhz'], 0)} MHz x {fr(r['efficacite_utilisee'], 2)} bit/s/Hz = {fr(r['debit_site_mbps'], 1)} Mbit/s   (capacité : {fr(r['n_cap'], 0)} sites)"]:
+                histoire.append(Paragraph(f.replace("<", "&lt;"), st["form"]))
+        histoire.append(saut())
+
+        # 4. Hypothèses
+        histoire.append(H1(f"{next(num)}. Hypothèses"))
+        if ok:
+            p0 = ok[0]["res"]["params"]
+            histoire.append(P("Les paramètres radio ci-dessous sont communs à toutes les zones, sauf mention contraire. Les marges de pénétration et la correction de ville dépendent de la morphologie de chaque zone."))
+            lignes = [["Paramètre", "Valeur", "Unité"]]
+            for cle, (lib, unite) in LABELS.items():
+                if cle in p0 and cle not in ZONE_SEULEMENT and (not court or cle in CLES_COURT):
+                    v = p0[cle]
+                    lignes.append([lib, fr(v, 2 if isinstance(v, float) and not float(v).is_integer() else 0), unite])
+            histoire.append(tableau(lignes, [10, 4, 3.4], num=(1,)))
+            propres = [(z, z["res"]["surcharges"]) for z in ok if z["res"].get("surcharges")]
+            if propres:
+                histoire.append(H2("Paramètres propres à certaines zones"))
+                for z, cles in propres:
+                    detail = ", ".join(f"{_bas(LABELS.get(k, (k, ''))[0])} = {fr(z['res']['params'][k], 2 if not float(z['res']['params'][k]).is_integer() else 0)} {LABELS.get(k, ('', ''))[1]}".strip() for k in cles if k in z["res"]["params"])
+                    histoire.append(Paragraph(f"<b>{_e(_nom_zone(zones_entree, z['id']))}</b> : {_e(detail)}.", st["p"], bulletText="•"))
+            histoire.append(H2("Morphologies des zones"))
+            lignes = [["Zone", "Morphologie", "Fréquence et modèle de propagation", "Marges totales (dB)"]]
+            for z in ok:
+                ze = next((x for x in zones_entree if str(x.get("id")) == z["id"]), {})
+                lignes.append([_nom_zone(zones_entree, z["id"]), morph.get(ze.get("morphologie"), {}).get("libelle", ze.get("morphologie", "")),
+                               f"{fr(z['res']['params']['f_mhz'], 0)} MHz : {z['res'].get('modele', 'COST231-Hata')}, {TYPES_ZONE.get(z['res']['params']['type_zone'], '')}", fr(z["res"]["params"]["marges_db"], 0)])
+            histoire.append(tableau(lignes, [3.6, 3.2, 8, 2.6], num=(3,)))
+        histoire.append(CondPageBreak(11 * cm))
+
+        if not court:
+            # 5. Résultats par zone
+            histoire.append(H1(f"{next(num)}. Résultats par zone"))
+            lignes = [["Zone", "Morph.", "Surface (km²)", "Abonnés", "MAPL (dB)", "Rayon (km)", "Sites couv.", "Sites cap.", "Sites total", "Limité par"]]
+            for z in calcul["zones"]:
+                ze = next((x for x in zones_entree if str(x.get("id")) == z["id"]), {})
+                lib = morph.get(ze.get("morphologie"), {}).get("libelle", ze.get("morphologie", ""))
+                if z["ok"]:
+                    r = z["res"]
+                    lignes.append([_e(_nom_zone(zones_entree, z["id"])), lib, fr(r["params"]["zone_km2"], 2), fr(r["params"]["n_abonnes"], 0), fr(r["mapl"], 1), fr(r["rayon_km"], 3),
+                                   fr(r["n_couv"], 0), fr(r["n_cap"], 0), f"<b>{fr(r['n_final'], 0)}</b>", r["limitant"]])
+                else:
+                    lignes.append([_e(_nom_zone(zones_entree, z["id"])), lib, "", "", "", "", "", "", "Erreur", _e(z["erreur"])])
+            lignes.append(["Total", "", fr(total["surface_km2"], 2), fr(total["n_abonnes"], 0), "", "", fr(total["n_couv"], 0), fr(total["n_cap"], 0), fr(total["n_final"], 0), ""])
+            histoire.append(tableau(lignes, [2.7, 1.9, 1.8, 1.7, 1.4, 1.5, 1.4, 1.3, 1.5, 2.2], num=(2, 3, 4, 5, 6, 7, 8), total_derniere=True))
+            histoire.append(Spacer(1, 8))
+            if ok:
+                noms = [(_nom_zone(zones_entree, z["id"]))[:16] for z in ok]
+                histoire.append(barres("Sites exigés par la couverture et par la capacité", noms, [[z["res"]["n_couv"] for z in ok], [z["res"]["n_cap"] for z in ok]],
+                                       [BLEU, ORANGE], [("Couverture", BLEU), ("Capacité", ORANGE)]))
+                histoire.append(P(f"Figure {next(fig)} : pour chaque zone, le plus grand des deux nombres de sites est retenu.", "leg"))
+                histoire.append(H2("Lecture zone par zone"))
+                for z in ok:
+                    for k, ph in enumerate(texte_zone(z, zones_entree, morph)):
+                        histoire.append(P(ph))
+            histoire.append(CondPageBreak(11 * cm))
+
+        # 6. Bilan de liaison
+        histoire.append(H1(f"{next(num)}. Bilan de liaison"))
+        histoire.append(P("Le bilan est établi dans les deux sens. Le sens montant est souvent plus contraignant : le mobile émet à 23 dBm environ, contre plus de 40 dBm pour la station. "
+                          "Le MAPL retenu est le plus petit des deux, car la liaison doit fonctionner dans les deux sens."))
+        if ok:
+            lignes = [["Zone", "Sensib. DL (dBm)", "Sensib. UL (dBm)", "MAPL DL (dB)", "MAPL UL (dB)", "MAPL retenu", "Sens limitant", "Rayon (km)"]]
+            for z in ok:
+                r = z["res"]
+                lignes.append([_e(_nom_zone(zones_entree, z["id"])), fr(r["sensibilite_dl"], 1), fr(r["sensibilite_ul"], 1), fr(r["mapl_dl"], 1), fr(r["mapl_ul"], 1), f"<b>{fr(r['mapl'], 1)}</b>",
+                               "montant" if r["mapl_ul"] <= r["mapl_dl"] else "descendant", fr(r["rayon_km"], 3)])
+            histoire.append(tableau(lignes, [2.9, 2.2, 2.2, 2.0, 2.0, 2.0, 2.2, 1.9], num=(1, 2, 3, 4, 5, 7)))
+            histoire.append(Spacer(1, 6))
+            r0 = max(ok, key=lambda z: z["res"]["n_final"])["res"]
+            histoire.append(P(f"Pour la zone la plus dense, la liaison {'montante' if r0['mapl_ul'] <= r0['mapl_dl'] else 'descendante'} limite le bilan avec {fr(abs(r0['mapl_dl'] - r0['mapl_ul']), 1)} dB d'écart. "
+                              f"Chaque décibel gagné sur le MAPL agrandit le rayon d'environ {fr((10 ** (1 / r0['b']) - 1) * 100, 1)} %, et réduit d'environ {fr((1 - 10 ** (-2 / r0['b'])) * 100, 1)} % le nombre de sites exigés par la couverture."))
+        # 7. Capacité
+        histoire.append(H1(f"{next(num)}. Capacité"))
+        histoire.append(P("La capacité d'une cellule dépend de la bande passante et de l'efficacité spectrale moyenne, qui résume la modulation, le codage et l'interférence. "
+                          "Le dimensionnement compare le trafic demandé en heure chargée à la capacité des sites, dans le sens descendant et dans le sens montant."))
+        if ok:
+            lignes = [["Zone", "Débit cellule (Mbit/s)", "Débit site (Mbit/s)", "Trafic demandé (Mbit/s)", "Sites trafic DL", "Sites utilisateurs DL", "Sites cap. UL", "Sites cap."]]
+            for z in ok:
+                r = z["res"]
+                lignes.append([_e(_nom_zone(zones_entree, z["id"])), fr(r["debit_cellule_mbps"], 1), fr(r["debit_site_mbps"], 1), fr(r["trafic_mbps"], 0), fr(r["n_cap_trafic"], 0),
+                               fr(r["n_cap_utilisateurs"], 0), fr(r["n_cap_ul"], 0), f"<b>{fr(r['n_cap'], 0)}</b>"])
+            histoire.append(tableau(lignes, [2.9, 2.2, 2.2, 2.4, 2.0, 2.2, 1.8, 1.7], num=(1, 2, 3, 4, 5, 6, 7)))
+        # Qualité de service
+        histoire.append(H1(f"{next(num)}. Qualité de service"))
+        histoire.append(P("La qualité de service est mesurée ici par la probabilité qu'un utilisateur ne trouve pas de ressource au débit cible. Une cellule sert simultanément "
+                          "au plus « débit de la cellule / débit cible » utilisateurs ; chaque abonné est actif avec la probabilité 1 / overbooking ; la loi d'Erlang B donne alors le blocage. "
+                          "Le critère « blocage maximal visé » peut aussi imposer un nombre de sites (il est inactif lorsque sa valeur est 0)."))
+        if ok:
+            lignes = [["Zone", "Utilisateurs simultanés", "Charge de la cellule", "Blocage", "Blocage visé", "Débit au bord DL (Mbit/s)", "Débit au bord UL (Mbit/s)"]]
+            for z in ok:
+                r, p = z["res"], z["res"]["params"]
+                lignes.append([_e(_nom_zone(zones_entree, z["id"])), fr(r["qos_slots"], 0), f"{fr(r['qos_charge_pct'], 0)} %", f"<b>{fr(r['qos_blocage_pct'], 2)} %</b>",
+                               f"{fr(r['qos_cible_pct'], 1)} %" if r["qos_cible_pct"] > 0 else "non utilisé",
+                               f"{fr(r['debit_bord_dl_mbps'], 2)} ({'cible atteinte' if r['bord_dl_ok'] else 'sous la cible de ' + fr(p['debit_dl_user_mbps'], 1)})",
+                               f"{fr(r['debit_bord_ul_mbps'], 2)} ({'cible atteinte' if r['bord_ul_ok'] else 'sous la cible de ' + fr(p['debit_ul_user_mbps'], 1)})"])
+            histoire.append(tableau(lignes, [2.7, 2.2, 2.1, 1.9, 2.0, 3.3, 3.2], num=(1, 2, 3)))
+            histoire.append(Spacer(1, 6))
+            zq = max(ok, key=lambda z: z["res"]["n_final"])
+            rq = zq["res"]
+            histoire.append(P(f"Pour la zone « {_e(_nom_zone(zones_entree, zq['id']))} », une cellule sert {fr(rq['qos_slots'], 0)} utilisateurs à la fois au débit cible ; "
+                              f"avec {fr(rq['n_final'], 0)} sites, elle est chargée à {fr(rq['qos_charge_pct'], 0)} % et le blocage est de {fr(rq['qos_blocage_pct'], 2)} %."
+                              + (" La charge dépasse 100 % : le critère de capacité par débit moyen est respecté mais pas la qualité de service." if rq["qos_charge_pct"] >= 100 and rq["qos_cible_pct"] <= 0 else "")
+                          + (f" Le blocage visé de {fr(rq['qos_cible_pct'], 1)} % est {'respecté' if rq['qos_ok'] else 'dépassé'}"
+                                 + (f" ; il exige au moins {fr(rq['qos_n_sites'], 0)} sites." if rq["qos_n_sites"] else ".") if rq["qos_cible_pct"] > 0 else
+                                 " Aucun blocage maximal n'est imposé : la valeur est donnée à titre indicatif.")))
+            if not court:
+                try:
+                    from src import analyse as _an
+                    q = _an.blocage_vs_sites(rq["params"])
+                    series = [list(zip(q["x"], q["y"]))] + ([[(x, q["cible"]) for x in q["x"]]] if q["cible"] > 0 else [])
+                    histoire.append(courbes("Blocage selon le nombre de sites (%)", series, [BLEU, ROUGE][:len(series)],
+                                            [("Blocage (Erlang B)", BLEU)] + ([("Blocage visé", ROUGE)] if q["cible"] > 0 else []), xlabel="Sites", ylabel="%",
+                                            points=[(q["actuel"], q["blocage_actuel"])], fmt_x="%d", fmt_y="%g"))
+                    histoire.append(P(f"Figure {next(fig)} : plus il y a de sites, moins les cellules sont chargées et plus le blocage baisse ; le point orange est la zone étudiée.", "leg"))
+                except (ValueError, OverflowError, ZeroDivisionError):
+                    pass
+        histoire.append(saut())
+
+        # 8. Sensibilité
+        histoire.append(H1(f"{next(num)}. Analyse de sensibilité"))
+        if ok:
+            zs = max(ok, key=lambda z: z["res"]["n_final"])
+            try:
+                from src import analyse
+                g = analyse.tous_les_graphiques(zs["res"]["params"], zs["res"]["autres_marges_db"])
+                histoire.append(P(f"Les graphiques ci-dessous portent sur la zone « {_e(_nom_zone(zones_entree, zs['id']))} », la plus importante du projet. "
+                                  "Ils montrent comment le résultat réagit aux principales hypothèses."))
+                histoire.append(courbes("Rayon de cellule selon le MAPL", [list(zip(g["rayon_mapl"]["x"], g["rayon_mapl"]["y"]))], [BLEU], [("Rayon (km)", BLEU), ("Zone", ORANGE)],
+                                        xlabel="MAPL (dB)", ylabel="km", points=[(g["rayon_mapl"]["mapl"], zs["res"]["rayon_km"])], fmt_y="%.2f"))
+                histoire.append(P(f"Figure {next(fig)} : le rayon croît de façon exponentielle avec le MAPL ; le point orange est la zone étudiée.", "leg"))
+                if not court:
+                    pen = g["penetration"]
+                    histoire.append(barres("Sites de couverture selon la marge de pénétration (dB)", [str(x) for x in pen["x"]], [pen["y"]], [BLEU],
+                                           couleurs_barres=[BLEU if x == pen["actuelle"] else "#9DB8D6" for x in pen["x"]], hauteur=5.6))
+                    histoire.append(P(f"Figure {next(fig)} : chaque palier de 5 dB de pénétration augmente sensiblement le nombre de sites ; la barre foncée correspond à la valeur retenue.", "leg"))
+                    ab = g["abonnes"]
+                    histoire.append(courbes("Sites selon le nombre d'abonnés", [list(zip(ab["x"], ab["couverture"])), list(zip(ab["x"], ab["capacite"])), list(zip(ab["x"], ab["final"]))],
+                                            [BLEU, ORANGE, "#111827"], [("Couverture", BLEU), ("Capacité", ORANGE), ("Résultat", "#111827")], xlabel="Abonnés", ylabel="sites",
+                                            points=[(ab["actuel"], zs["res"]["n_final"])], fmt_x="%d"))
+                    histoire.append(P(f"Figure {next(fig)} : la couverture domine tant que les abonnés sont peu nombreux ; au-delà d'environ {fr(ab['seuil'], 0)} abonnés, c'est la capacité qui impose le nombre de sites.", "leg"))
+                bd = g["bandes"]["bandes"]
+                act = g["bandes"]["actuelle"]
+                histoire.append(barres("Sites selon la bande de fréquence (MHz)", [str(b["f_mhz"]) for b in bd], [[b["n_couv"] for b in bd]], [BLEU],
+                                       couleurs_barres=[BLEU if b["f_mhz"] == act else "#9DB8D6" for b in bd], hauteur=5.6))
+                histoire.append(P(f"Figure {next(fig)} : à paramètres égaux, une bande basse porte plus loin et demande moins de sites de couverture "
+                                  f"({fr(bd[0]['n_couv'], 0)} à {bd[0]['f_mhz']} MHz contre {fr(bd[-1]['n_couv'], 0)} à {bd[-1]['f_mhz']} MHz) ; la barre foncée est la bande de la zone.", "leg"))
+            except (ValueError, OverflowError, ZeroDivisionError) as erreur:
+                histoire.append(P(f"L'analyse de sensibilité n'a pas pu être calculée : {_e(erreur)}"))
+        histoire.append(saut())
+
+        # 9. Coûts
+        histoire.append(H1(f"{next(num)}. Coûts"))
+        if couts_ok:
+            c = couts_
+            histoire.append(P(f"Le coût est évalué en milliers d'euros (k€). Il se compose d'un investissement initial (CAPEX : équipements, génie civil, transmission, licence de spectre) "
+                              f"et d'un coût d'exploitation annuel (OPEX : loyer, énergie, transmission, maintenance). Le coût total est évalué sur {c['horizon_ans']} an(s) : CAPEX + horizon × OPEX."))
+            lignes = [["Poste", "Quantité", "Prix unitaire (k€)", "Total (k€)"]]
+            for l in c["lignes"]:
+                q = (fr(l["quantite"], 1) + " %") if l["unitaire_k"] is None else fr(l["quantite"], 0 if float(l["quantite"]).is_integer() else 1)
+                lignes.append([l["poste"], q, "" if l["unitaire_k"] is None else fr(l["unitaire_k"], 1), fr(l["total_k"], 1)])
+            lignes += [["CAPEX total", "", "", fr(c["capex_k"], 1)], ["OPEX annuel", "", "", fr(c["opex_an_k"], 1)], [f"Coût total sur {c['horizon_ans']} an(s)", "", "", fr(c["total_horizon_k"], 1)]]
+            histoire.append(tableau(lignes, [8.6, 2.6, 3.4, 2.8], num=(1, 2, 3), total_derniere=True))
+            histoire.append(Spacer(1, 8))
+            capex = [((lambda s: s[:1].upper() + s[1:])(l["poste"].replace("CAPEX : ", "")), l["total_k"]) for l in c["lignes"] if l["poste"].startswith("CAPEX") and l["total_k"] > 0]
+            if capex:
+                histoire.append(camembert("Répartition du CAPEX", [a for a, _ in capex], [b for _, b in capex]))
+                histoire.append(P(f"Figure {next(fig)} : part de chaque poste dans l'investissement initial.", "leg"))
+            histoire.append(P(f"Rapporté au réseau, le coût total revient à {_m(c['cout_par_site_k'])} par site et à environ {fr(c['cout_par_abonne_eur'], 0)} € par abonné. "
+                              "Les prix unitaires sont des hypothèses de travail : ils sont modifiables dans l'outil et à remplacer par des valeurs de référence."))
+            if len(c["zones"]) > 1:
+                histoire.append(tableau([["Zone", "Sites", "CAPEX (k€)", "OPEX annuel (k€)"]] + [[_e(_nom_zone(zones_entree, z["id"])), fr(z["n_sites"], 0), fr(z["capex_k"], 1), fr(z["opex_an_k"], 1)] for z in c["zones"]],
+                                        [7.4, 2.8, 3.8, 3.4], num=(1, 2, 3)))
         else:
-            lignes.append([_e(_nom_zone(zones_entree, z["id"])), lib, "", "", "", "", "", "", "Erreur", _e(z["erreur"])])
-    lignes.append(["Total", "", fr(total["surface_km2"], 2), fr(total["n_abonnes"], 0), "", "", fr(total["n_couv"], 0), fr(total["n_cap"], 0), fr(total["n_final"], 0), ""])
-    histoire.append(tableau(lignes, [2.7, 1.9, 1.8, 1.7, 1.4, 1.5, 1.4, 1.3, 1.5, 2.2], num=(2, 3, 4, 5, 6, 7, 8), total_derniere=True))
-    histoire.append(Spacer(1, 8))
-    if ok:
-        noms = [(_nom_zone(zones_entree, z["id"]))[:16] for z in ok]
-        histoire.append(barres("Sites exigés par la couverture et par la capacité", noms, [[z["res"]["n_couv"] for z in ok], [z["res"]["n_cap"] for z in ok]],
-                               [BLEU, ORANGE], [("Couverture", BLEU), ("Capacité", ORANGE)]))
-        histoire.append(P("Figure 1 : pour chaque zone, le plus grand des deux nombres de sites est retenu.", "leg"))
-        histoire.append(H2("Lecture zone par zone"))
-        for z in ok:
-            for k, ph in enumerate(texte_zone(z, zones_entree, morph)):
-                histoire.append(P(ph))
-    histoire.append(CondPageBreak(11 * cm))
+            histoire.append(P((couts_ or {}).get("erreur", "Les coûts n'ont pas pu être calculés.")))
+        histoire.append(saut())
 
-    # 6. Bilan de liaison
-    histoire.append(H1("6. Bilan de liaison"))
-    histoire.append(P("Le bilan est établi dans les deux sens. Le sens montant est souvent plus contraignant : le mobile émet à 23 dBm environ, contre plus de 40 dBm pour la station. "
-                      "Le MAPL retenu est le plus petit des deux, car la liaison doit fonctionner dans les deux sens."))
-    if ok:
-        lignes = [["Zone", "Sensib. DL (dBm)", "Sensib. UL (dBm)", "MAPL DL (dB)", "MAPL UL (dB)", "MAPL retenu", "Sens limitant", "Rayon (km)"]]
-        for z in ok:
-            r = z["res"]
-            lignes.append([_e(_nom_zone(zones_entree, z["id"])), fr(r["sensibilite_dl"], 1), fr(r["sensibilite_ul"], 1), fr(r["mapl_dl"], 1), fr(r["mapl_ul"], 1), f"<b>{fr(r['mapl'], 1)}</b>",
-                           "montant" if r["mapl_ul"] <= r["mapl_dl"] else "descendant", fr(r["rayon_km"], 3)])
-        histoire.append(tableau(lignes, [2.9, 2.2, 2.2, 2.0, 2.0, 2.0, 2.2, 1.9], num=(1, 2, 3, 4, 5, 7)))
-        histoire.append(Spacer(1, 6))
-        r0 = max(ok, key=lambda z: z["res"]["n_final"])["res"]
-        histoire.append(P(f"Pour la zone la plus dense, la liaison {'montante' if r0['mapl_ul'] <= r0['mapl_dl'] else 'descendante'} limite le bilan avec {fr(abs(r0['mapl_dl'] - r0['mapl_ul']), 1)} dB d'écart. "
-                          f"Chaque décibel gagné sur le MAPL agrandit le rayon d'environ {fr((10 ** (1 / r0['b']) - 1) * 100, 1)} %, et réduit d'environ {fr((1 - 10 ** (-2 / r0['b'])) * 100, 1)} % le nombre de sites exigés par la couverture."))
-    # 7. Capacité
-    histoire.append(H1("7. Capacité"))
-    histoire.append(P("La capacité d'une cellule dépend de la bande passante et de l'efficacité spectrale moyenne, qui résume la modulation, le codage et l'interférence. "
-                      "Le dimensionnement compare le trafic demandé en heure chargée à la capacité des sites, dans le sens descendant et dans le sens montant."))
-    if ok:
-        lignes = [["Zone", "Débit cellule (Mbit/s)", "Débit site (Mbit/s)", "Trafic demandé (Mbit/s)", "Sites trafic DL", "Sites utilisateurs DL", "Sites cap. UL", "Sites cap."]]
-        for z in ok:
-            r = z["res"]
-            lignes.append([_e(_nom_zone(zones_entree, z["id"])), fr(r["debit_cellule_mbps"], 1), fr(r["debit_site_mbps"], 1), fr(r["trafic_mbps"], 0), fr(r["n_cap_trafic"], 0),
-                           fr(r["n_cap_utilisateurs"], 0), fr(r["n_cap_ul"], 0), f"<b>{fr(r['n_cap'], 0)}</b>"])
-        histoire.append(tableau(lignes, [2.9, 2.2, 2.2, 2.4, 2.0, 2.2, 1.8, 1.7], num=(1, 2, 3, 4, 5, 6, 7)))
-    histoire.append(PageBreak())
+        if not court:
+            # 10. Fréquences
+            histoire.append(H1(f"{next(num)}. Répartition des fréquences"))
+            if freq_ok:
+                f = freq_
+                histoire.append(P("Réutiliser la même bande dans toutes les cellules (motif 1) économise le spectre mais augmente les interférences ; un motif plus grand isole mieux les cellules "
+                                  "au prix de davantage de spectre. Le tableau compare plusieurs motifs : le spectre requis est le motif K multiplié par la bande d'un canal, "
+                                  "et le rapport C/I indicatif vaut (D/R)^n / 6, avec D/R = racine(3K) et six interférents de première couronne."))
+                lignes = [["Motif K", "Spectre requis (MHz)", "D/R", "C/I indicatif (dB)", "Cellules par groupe", "Spectre", "C/I >= SINR moyen"]]
+                for o in f["options"]:
+                    lignes.append([("<b>%d</b>" % o["motif"]) if o["choisi"] else str(o["motif"]), fr(o["bande_requise_mhz"], 1), fr(o["d_sur_r"], 2), fr(o["ci_db"], 1), fr(o["cellules_par_groupe"], 0),
+                                   "suffisant" if o["faisable"] else "insuffisant", "oui" if o["ci_suffisant"] else "non"])
+                choisi = next(i for i, o in enumerate(f["options"], start=1) if o["choisi"])
+                histoire.append(tableau(lignes, [1.9, 3.0, 1.7, 2.9, 2.9, 2.2, 2.8], num=(1, 2, 3, 4), surligne=choisi))
+                histoire.append(Spacer(1, 8))
+                histoire.append(barres("Spectre requis selon le motif de réutilisation (MHz)", ["K = %d" % o["motif"] for o in f["options"]], [[o["bande_requise_mhz"] for o in f["options"]]], [BLEU],
+                                       couleurs_barres=[(VERT if o["faisable"] else ROUGE) for o in f["options"]], ligne=f["bande_totale_mhz"], hauteur=5.8, fmt_y="%g"))
+                histoire.append(P(f"Figure {next(fig)} : la ligne en pointillés marque les {fr(f['bande_totale_mhz'], 1)} MHz disponibles ; les barres rouges les dépassent.", "leg"))
+                histoire.append(P(f"Pour le motif choisi (K = {f['motif']}), le spectre requis est de {fr(f['bande_requise_mhz'], 1)} MHz, soit "
+                                  f"{'une marge de ' + fr(f['marge_spectre_mhz'], 1) + ' MHz' if f['faisable'] else 'un déficit de ' + fr(-f['marge_spectre_mhz'], 1) + ' MHz'} par rapport au spectre disponible. "
+                                  "En LTE, le motif 1 est courant : l'interférence est alors gérée par la planification fine, hors du périmètre de cet outil."))
+            else:
+                histoire.append(P((freq_ or {}).get("erreur", "La répartition des fréquences n'a pas pu être calculée.")))
 
-    # 8. Sensibilité
-    histoire.append(H1("8. Analyse de sensibilité"))
-    if ok:
-        zs = max(ok, key=lambda z: z["res"]["n_final"])
-        try:
-            from src import analyse
-            g = analyse.tous_les_graphiques(zs["res"]["params"], zs["res"]["autres_marges_db"])
-            histoire.append(P(f"Les graphiques ci-dessous portent sur la zone « {_e(_nom_zone(zones_entree, zs['id']))} », la plus importante du projet. "
-                              "Ils montrent comment le résultat réagit aux principales hypothèses."))
-            histoire.append(courbes("Rayon de cellule selon le MAPL", [list(zip(g["rayon_mapl"]["x"], g["rayon_mapl"]["y"]))], [BLEU], [("Rayon (km)", BLEU), ("Zone", ORANGE)],
-                                    xlabel="MAPL (dB)", ylabel="km", points=[(g["rayon_mapl"]["mapl"], zs["res"]["rayon_km"])], fmt_y="%.2f"))
-            histoire.append(P("Figure 2 : le rayon croît de façon exponentielle avec le MAPL ; le point orange est la zone étudiée.", "leg"))
-            pen = g["penetration"]
-            histoire.append(barres("Sites de couverture selon la marge de pénétration (dB)", [str(x) for x in pen["x"]], [pen["y"]], [BLEU],
-                                   couleurs_barres=[BLEU if x == pen["actuelle"] else "#9DB8D6" for x in pen["x"]], hauteur=5.6))
-            histoire.append(P("Figure 3 : chaque palier de 5 dB de pénétration augmente sensiblement le nombre de sites ; la barre foncée correspond à la valeur retenue.", "leg"))
-            ab = g["abonnes"]
-            histoire.append(courbes("Sites selon le nombre d'abonnés", [list(zip(ab["x"], ab["couverture"])), list(zip(ab["x"], ab["capacite"])), list(zip(ab["x"], ab["final"]))],
-                                    [BLEU, ORANGE, "#111827"], [("Couverture", BLEU), ("Capacité", ORANGE), ("Résultat", "#111827")], xlabel="Abonnés", ylabel="sites",
-                                    points=[(ab["actuel"], zs["res"]["n_final"])], fmt_x="%d"))
-            histoire.append(P(f"Figure 4 : la couverture domine tant que les abonnés sont peu nombreux ; au-delà d'environ {fr(ab['seuil'], 0)} abonnés, c'est la capacité qui impose le nombre de sites.", "leg"))
-            bd = g["bandes"]["bandes"]
-            act = g["bandes"]["actuelle"]
-            histoire.append(barres("Sites selon la bande de fréquence (MHz)", [str(b["f_mhz"]) for b in bd], [[b["n_couv"] for b in bd]], [BLEU],
-                                   couleurs_barres=[BLEU if b["f_mhz"] == act else "#9DB8D6" for b in bd], hauteur=5.6))
-            histoire.append(P(f"Figure 5 : à paramètres égaux, une bande basse porte plus loin et demande moins de sites de couverture "
-                              f"({fr(bd[0]['n_couv'], 0)} à {bd[0]['f_mhz']} MHz contre {fr(bd[-1]['n_couv'], 0)} à {bd[-1]['f_mhz']} MHz) ; la barre foncée est la bande de la zone.", "leg"))
-        except (ValueError, OverflowError, ZeroDivisionError) as erreur:
-            histoire.append(P(f"L'analyse de sensibilité n'a pas pu être calculée : {_e(erreur)}"))
-    histoire.append(PageBreak())
+        # Comparaison de scénarios
+        if comparaison and len(comparaison["scenarios"]) > 1 and not court:
+            sc = comparaison["scenarios"]
+            histoire.append(H1(f"{next(num)}. Comparaison de scénarios"))
+            histoire.append(P("Chaque scénario modifie quelques hypothèses du projet actuel : les valeurs imposées s'appliquent à toutes les zones (elles remplacent celles d'une zone) "
+                              "et la croissance des abonnés s'applique à chaque zone. Les écarts sont mesurés par rapport au projet actuel."))
+            def modifs(m):
+                if not m:
+                    return "-"
+                out = []
+                for k, v in m.items():
+                    if k == "croissance_abonnes_pct":
+                        out.append(f"abonnés {'+' if v >= 0 else ''}{fr(v, 0)} %")
+                    else:
+                        lib, unite = LABELS.get(k, (k, ""))
+                        out.append(f"{_bas(lib)} = {fr(v, 2 if not float(v).is_integer() else 0)} {unite}".strip())
+                return "<br/>".join(_e(x) if "<" not in x else x for x in out)
+            base_s = sc[0]
+            def delta(v, ref):
+                return "" if not ref or v == ref else f" ({'+' if v > ref else ''}{fr(100 * (v - ref) / ref, 0)} %)"
+            nn = len(sc)
+            larg = [3.6] + [round((17.4 - 3.6) / nn, 2)] * nn
+            def cellule(s, f, vide="-"):
+                return f(s) if s.get("ok") else vide
+            lignes = [["Indicateur"] + [_e(s["nom"]) for s in sc],
+                      ["Modifications"] + [modifs(s["modifs"]) for s in sc],
+                      ["Sites (couverture)"] + [cellule(s, lambda s: fr(s["total"]["n_couv"], 0)) for s in sc],
+                      ["Sites (capacité)"] + [cellule(s, lambda s: fr(s["total"]["n_cap"], 0)) for s in sc],
+                      ["<b>Sites retenus</b>"] + [cellule(s, lambda s: f"<b>{fr(s['total']['n_final'], 0)}</b>{delta(s['total']['n_final'], base_s['total']['n_final'] if base_s.get('ok') else 0)}") for s in sc],
+                      ["Limité par"] + [cellule(s, lambda s: ", ".join(s["limitants"])) for s in sc],
+                      ["CAPEX"] + [cellule(s, lambda s: _m(s["couts"]["capex_k"]) if s.get("couts") else "-") for s in sc],
+                      ["OPEX annuel"] + [cellule(s, lambda s: _m(s["couts"]["opex_an_k"]) if s.get("couts") else "-") for s in sc],
+                      ["Coût total"] + [cellule(s, lambda s: (_m(s["couts"]["total_horizon_k"]) + delta(s["couts"]["total_horizon_k"], base_s["couts"]["total_horizon_k"] if base_s.get("couts") else 0)) if s.get("couts") else "-") for s in sc],
+                      ["Coût par abonné"] + [cellule(s, lambda s: f"{fr(s['couts']['cout_par_abonne_eur'], 0)} €" if s.get("couts") else "-") for s in sc],
+                      ["Spectre requis"] + [cellule(s, lambda s: (f"{fr(s['spectre']['bande_requise_mhz'], 1)} MHz" + ("" if s["spectre"]["faisable"] else " (insuffisant)")) if s.get("spectre") else "-") for s in sc]]
+            histoire.append(tableau(lignes, larg, num=tuple(range(1, nn + 1))))
+            erreurs = [s for s in sc if not s.get("ok")]
+            for s in erreurs:
+                histoire.append(P(f"<b>{_e(s['nom'])}</b> n'a pas pu être calculé : {_e(s.get('erreur') or 'aucune zone calculable')}.", "p"))
+            valides = [s for s in sc if s.get("ok")]
+            if len(valides) > 1:
+                histoire.append(Spacer(1, 8))
+                histoire.append(barres("Sites retenus par scénario", [s["nom"][:14] for s in valides], [[s["total"]["n_final"] for s in valides]], [BLEU],
+                                       couleurs_barres=[BLEU if s is base_s else "#9DB8D6" for s in valides], hauteur=5.2))
+                histoire.append(P(f"Figure {next(fig)} : nombre de sites retenus ; la barre foncée est le projet actuel.", "leg"))
+                avec_couts = [s for s in valides if s.get("couts")]
+                if avec_couts:
+                    moins = min(avec_couts, key=lambda s: s["couts"]["total_horizon_k"])
+                    pl = min(valides, key=lambda s: s["total"]["n_final"])
+                    histoire.append(P(f"Le scénario le moins coûteux sur {moins['couts']['horizon_ans']} an(s) est « {_e(moins['nom'])} » ({_m(moins['couts']['total_horizon_k'])}) ; "
+                                      f"celui qui demande le moins de sites est « {_e(pl['nom'])} » ({fr(pl['total']['n_final'], 0)} sites). "
+                                      "Un scénario moins cher n'est pas forcément réalisable : vérifier le spectre disponible et la capacité."))
 
-    # 9. Coûts
-    histoire.append(H1("9. Coûts"))
-    if couts_ok:
-        c = couts_
-        histoire.append(P(f"Le coût est évalué en milliers d'euros (k€). Il se compose d'un investissement initial (CAPEX : équipements, génie civil, transmission, licence de spectre) "
-                          f"et d'un coût d'exploitation annuel (OPEX : loyer, énergie, transmission, maintenance). Le coût total est évalué sur {c['horizon_ans']} an(s) : CAPEX + horizon × OPEX."))
-        lignes = [["Poste", "Quantité", "Prix unitaire (k€)", "Total (k€)"]]
-        for l in c["lignes"]:
-            q = (fr(l["quantite"], 1) + " %") if l["unitaire_k"] is None else fr(l["quantite"], 0 if float(l["quantite"]).is_integer() else 1)
-            lignes.append([l["poste"], q, "" if l["unitaire_k"] is None else fr(l["unitaire_k"], 1), fr(l["total_k"], 1)])
-        lignes += [["CAPEX total", "", "", fr(c["capex_k"], 1)], ["OPEX annuel", "", "", fr(c["opex_an_k"], 1)], [f"Coût total sur {c['horizon_ans']} an(s)", "", "", fr(c["total_horizon_k"], 1)]]
-        histoire.append(tableau(lignes, [8.6, 2.6, 3.4, 2.8], num=(1, 2, 3), total_derniere=True))
-        histoire.append(Spacer(1, 8))
-        capex = [((lambda s: s[:1].upper() + s[1:])(l["poste"].replace("CAPEX : ", "")), l["total_k"]) for l in c["lignes"] if l["poste"].startswith("CAPEX") and l["total_k"] > 0]
-        if capex:
-            histoire.append(camembert("Répartition du CAPEX", [a for a, _ in capex], [b for _, b in capex]))
-            histoire.append(P("Figure 6 : part de chaque poste dans l'investissement initial.", "leg"))
-        histoire.append(P(f"Rapporté au réseau, le coût total revient à {_m(c['cout_par_site_k'])} par site et à environ {fr(c['cout_par_abonne_eur'], 0)} € par abonné. "
-                          "Les prix unitaires sont des hypothèses de travail : ils sont modifiables dans l'outil et à remplacer par des valeurs de référence."))
-        if len(c["zones"]) > 1:
-            histoire.append(tableau([["Zone", "Sites", "CAPEX (k€)", "OPEX annuel (k€)"]] + [[_e(_nom_zone(zones_entree, z["id"])), fr(z["n_sites"], 0), fr(z["capex_k"], 1), fr(z["opex_an_k"], 1)] for z in c["zones"]],
-                                    [7.4, 2.8, 3.8, 3.4], num=(1, 2, 3)))
-    else:
-        histoire.append(P((couts_ or {}).get("erreur", "Les coûts n'ont pas pu être calculés.")))
-    histoire.append(PageBreak())
+        # 11. Limites et recommandations
+        histoire.append(H1(f"{next(num)}. Limites et recommandations"))
+        for t in recommandations(calcul, zones_entree):
+            histoire.append(Paragraph(t, st["p"], bulletText="•"))
+        histoire.append(saut())
 
-    # 10. Fréquences
-    histoire.append(H1("10. Répartition des fréquences"))
-    if freq_ok:
-        f = freq_
-        histoire.append(P("Réutiliser la même bande dans toutes les cellules (motif 1) économise le spectre mais augmente les interférences ; un motif plus grand isole mieux les cellules "
-                          "au prix de davantage de spectre. Le tableau compare plusieurs motifs : le spectre requis est le motif K multiplié par la bande d'un canal, "
-                          "et le rapport C/I indicatif vaut (D/R)^n / 6, avec D/R = racine(3K) et six interférents de première couronne."))
-        lignes = [["Motif K", "Spectre requis (MHz)", "D/R", "C/I indicatif (dB)", "Cellules par groupe", "Spectre", "C/I >= SINR moyen"]]
-        for o in f["options"]:
-            lignes.append([("<b>%d</b>" % o["motif"]) if o["choisi"] else str(o["motif"]), fr(o["bande_requise_mhz"], 1), fr(o["d_sur_r"], 2), fr(o["ci_db"], 1), fr(o["cellules_par_groupe"], 0),
-                           "suffisant" if o["faisable"] else "insuffisant", "oui" if o["ci_suffisant"] else "non"])
-        choisi = next(i for i, o in enumerate(f["options"], start=1) if o["choisi"])
-        histoire.append(tableau(lignes, [1.9, 3.0, 1.7, 2.9, 2.9, 2.2, 2.8], num=(1, 2, 3, 4), surligne=choisi))
-        histoire.append(Spacer(1, 8))
-        histoire.append(barres("Spectre requis selon le motif de réutilisation (MHz)", ["K = %d" % o["motif"] for o in f["options"]], [[o["bande_requise_mhz"] for o in f["options"]]], [BLEU],
-                               couleurs_barres=[(VERT if o["faisable"] else ROUGE) for o in f["options"]], ligne=f["bande_totale_mhz"], hauteur=5.8, fmt_y="%g"))
-        histoire.append(P(f"Figure 7 : la ligne en pointillés marque les {fr(f['bande_totale_mhz'], 1)} MHz disponibles ; les barres rouges les dépassent.", "leg"))
-        histoire.append(P(f"Pour le motif choisi (K = {f['motif']}), le spectre requis est de {fr(f['bande_requise_mhz'], 1)} MHz, soit "
-                          f"{'une marge de ' + fr(f['marge_spectre_mhz'], 1) + ' MHz' if f['faisable'] else 'un déficit de ' + fr(-f['marge_spectre_mhz'], 1) + ' MHz'} par rapport au spectre disponible. "
-                          "En LTE, le motif 1 est courant : l'interférence est alors gérée par la planification fine, hors du périmètre de cet outil."))
-    else:
-        histoire.append(P((freq_ or {}).get("erreur", "La répartition des fréquences n'a pas pu être calculée.")))
+        # Annexes
+        histoire.append(H1("Annexe A : formules utilisées"))
+        for titre, formules in [
+            ("Bilan de liaison", ["Sensibilité (dBm) = -174 + 10 log10(B) + NF + SINR requis", "MAPL (dB) = P + G(émission) - pertes + gain de diversité - sensibilité - marges", "MAPL retenu = min(MAPL descendant, MAPL montant)"]),
+            ("Propagation (Okumura-Hata, 150 à 1500 MHz)", ["L = 69,55 + 26,16 log10(f) - 13,82 log10(hb) - a(hm) + [44,9 - 6,55 log10(hb)] log10(d)",
+                                                             "Pas de terme CM ; corrections suburbain et rural identiques à celles du COST231-Hata"]),
+            ("Propagation (COST231-Hata, 1500 à 2000 MHz ; extrapolé jusqu'à 2700 MHz)", ["L = 46,3 + 33,9 log10(f) - 13,82 log10(hb) - a(hm) + [44,9 - 6,55 log10(hb)] log10(d) + CM",
+                                                             "a(hm) = (1,1 log10 f - 0,7) hm - (1,56 log10 f - 0,8)", "d = 10^((MAPL - K) / B)   avec B = 44,9 - 6,55 log10(hb)"]),
+            ("Couverture et capacité", ["Surface d'un site = 2,6 / 1,73 / 1,95 x R² pour 1, 2 ou 3 secteurs", "Sites de couverture = plafond(surface de la zone / surface d'un site)",
+                                        "Débit d'une cellule = bande x efficacité spectrale ; débit d'un site = secteurs x débit de cellule", "Sites de capacité = plafond(trafic demandé / débit d'un site)",
+                                        "Sites retenus = max(couverture, capacité)"]),
+            ("Réutilisation des fréquences", ["D / R = racine(3 K)", "C/I indicatif = (D/R)^n / 6, avec n la pente du modèle de propagation"])]:
+            histoire.append(H2(titre))
+            for f in formules:
+                histoire.append(Paragraph(f.replace("<", "&lt;"), st["form"]))
 
-    # 11. Limites et recommandations
-    histoire.append(H1("11. Limites et recommandations"))
-    for t in recommandations(calcul, zones_entree):
-        histoire.append(Paragraph(t, st["p"], bulletText="•"))
-    histoire.append(PageBreak())
+        if not court:
+            try:
+                from src import validation_td
+                v = validation_td.cas_validation()
+                histoire.append(H1("Annexe B : validation sur le TD"))
+                histoire.append(P(f"Le moteur de calcul a été vérifié sur les exercices du TD : {v['controles_ok']} contrôle(s) conforme(s) sur {v['controles']}. "
+                                  "Les cas de la partie 1 (bilan de liaison équilibré ou non) sont comparés au corrigé ; les exercices de la partie 2 (loi d'Erlang B) "
+                                  "sont recalculés puis contrôlés sur la table d'Erlang de l'annexe du TD."))
+                lignes = [["Exercice", "Contrôles conformes"]]
+                for cas in v["cas"]:
+                    ctr = [e["ok"] for e in cas["etapes"] if e["ok"] is not None]
+                    lignes.append([_e(cas["titre"]), f"{sum(1 for o in ctr if o)} / {len(ctr)}" if ctr else "recalcul (sans valeur de référence)"])
+                histoire.append(tableau(lignes, [12.4, 5], num=(1,)))
+            except Exception:  # l'annexe est un plus : une erreur ne doit pas empêcher le rapport
+                pass
+        return histoire
 
-    # Annexes
-    histoire.append(H1("Annexe A : formules utilisées"))
-    for titre, formules in [
-        ("Bilan de liaison", ["Sensibilité (dBm) = -174 + 10 log10(B) + NF + SINR requis", "MAPL (dB) = P + G(émission) - pertes + gain de diversité - sensibilité - marges", "MAPL retenu = min(MAPL descendant, MAPL montant)"]),
-        ("Propagation (Okumura-Hata, 150 à 1500 MHz)", ["L = 69,55 + 26,16 log10(f) - 13,82 log10(hb) - a(hm) + [44,9 - 6,55 log10(hb)] log10(d)",
-                                                         "Pas de terme CM ; corrections suburbain et rural identiques à celles du COST231-Hata"]),
-        ("Propagation (COST231-Hata, 1500 à 2000 MHz ; extrapolé jusqu'à 2700 MHz)", ["L = 46,3 + 33,9 log10(f) - 13,82 log10(hb) - a(hm) + [44,9 - 6,55 log10(hb)] log10(d) + CM",
-                                                         "a(hm) = (1,1 log10 f - 0,7) hm - (1,56 log10 f - 0,8)", "d = 10^((MAPL - K) / B)   avec B = 44,9 - 6,55 log10(hb)"]),
-        ("Couverture et capacité", ["Surface d'un site = 2,6 / 1,73 / 1,95 x R² pour 1, 2 ou 3 secteurs", "Sites de couverture = plafond(surface de la zone / surface d'un site)",
-                                    "Débit d'une cellule = bande x efficacité spectrale ; débit d'un site = secteurs x débit de cellule", "Sites de capacité = plafond(trafic demandé / débit d'un site)",
-                                    "Sites retenus = max(couverture, capacité)"]),
-        ("Réutilisation des fréquences", ["D / R = racine(3 K)", "C/I indicatif = (D/R)^n / 6, avec n la pente du modèle de propagation"])]:
-        histoire.append(H2(titre))
-        for f in formules:
-            histoire.append(Paragraph(f.replace("<", "&lt;"), st["form"]))
-
-    try:
-        from src import validation_td
-        v = validation_td.cas_validation()
-        histoire.append(H1("Annexe B : validation sur le TD"))
-        histoire.append(P(f"Le moteur de calcul a été vérifié sur les exercices du TD : {v['controles_ok']} contrôle(s) conforme(s) sur {v['controles']}. "
-                          "Les cas de la partie 1 (bilan de liaison équilibré ou non) sont comparés au corrigé ; les exercices de la partie 2 (loi d'Erlang B) "
-                          "sont recalculés puis contrôlés sur la table d'Erlang de l'annexe du TD."))
-        lignes = [["Exercice", "Contrôles conformes"]]
-        for cas in v["cas"]:
-            ctr = [e["ok"] for e in cas["etapes"] if e["ok"] is not None]
-            lignes.append([_e(cas["titre"]), f"{sum(1 for o in ctr if o)} / {len(ctr)}" if ctr else "recalcul (sans valeur de référence)"])
-        histoire.append(tableau(lignes, [12.4, 5], num=(1,)))
-    except Exception:  # l'annexe est un plus : une erreur ne doit pas empêcher le rapport
-        pass
+    histoire = histoire_pdf()
 
     # --- gabarit ---------------------------------------------------------------
     class Rapport(BaseDocTemplate):

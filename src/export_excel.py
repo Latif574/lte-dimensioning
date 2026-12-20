@@ -26,7 +26,7 @@ def _importer():
     return locals()
 
 
-def build_xlsx(nom_projet, zones_entree, calcul, morphologies=None):
+def build_xlsx(nom_projet, zones_entree, calcul, morphologies=None, comparaison=None):
     m = _importer()
     Workbook, Alignment, Border, Font, PatternFill, Side = m["Workbook"], m["Alignment"], m["Border"], m["Font"], m["PatternFill"], m["Side"]
     lettre, BarChart, PieChart, Reference = m["get_column_letter"], m["BarChart"], m["PieChart"], m["Reference"]
@@ -167,6 +167,24 @@ def build_xlsx(nom_projet, zones_entree, calcul, morphologies=None):
               {2: FMT_1, 3: FMT_1, 4: FMT_ENTIER, 5: FMT_ENTIER, 6: FMT_ENTIER, 7: FMT_ENTIER, 8: FMT_ENTIER, 9: FMT_ENTIER, 10: "0%"})
     ws_c.freeze_panes = "B5"
 
+    # ------------------------------------------------------------------ Qualité de service
+    ws_q = nouvelle("Qualité de service")
+    titre(ws_q, "Qualité de service par zone", "Blocage d'Erlang B sur les utilisateurs simultanés d'une cellule ; le critère « blocage maximal visé » (0 = non utilisé) peut imposer des sites.")
+    entete(ws_q, 4, ["Zone", "Utilisateurs simultanés", "Activité d'un abonné", "Charge offerte (Erl)", "Charge de la cellule", "Blocage (%)", "Blocage visé (%)", "Sites exigés par la QoS",
+                     "Débit au bord DL (Mbit/s)", "Cible DL (Mbit/s)", "Débit au bord UL (Mbit/s)", "Cible UL (Mbit/s)"], {1: 26})
+    for i, z in enumerate(ok, start=5):
+        r, p = z["res"], z["res"]["params"]
+        corps(ws_q, i, [_nom_zone(zones_entree, z["id"]), r["qos_slots"], r["qos_activite"], round(r["qos_charge_erl"], 3), f"=D{i}/B{i}", round(r["qos_blocage_pct"], 3),
+                        r["qos_cible_pct"] if r["qos_cible_pct"] > 0 else "non utilisé", r["qos_n_sites"] if r["qos_n_sites"] else "-",
+                        round(r["debit_bord_dl_mbps"], 3), p["debit_dl_user_mbps"], round(r["debit_bord_ul_mbps"], 3), p["debit_ul_user_mbps"]],
+              {2: FMT_ENTIER, 3: "0.0%", 4: FMT_2, 5: "0%", 6: FMT_2, 9: FMT_2, 10: FMT_1, 11: FMT_2, 12: FMT_1})
+    if ok:
+        fin_q = 4 + len(ok)
+        ws_q.conditional_formatting.add(f"E5:E{fin_q}", CellIsRule(operator="greaterThanOrEqual", formula=["1"], fill=PatternFill("solid", bgColor=ROUGE_CLAIR)))
+        ws_q.conditional_formatting.add(f"I5:I{fin_q}", FormulaRule(formula=["I5<J5"], fill=PatternFill("solid", bgColor="FEF3C7")))
+        ws_q.conditional_formatting.add(f"K5:K{fin_q}", FormulaRule(formula=["K5<L5"], fill=PatternFill("solid", bgColor="FEF3C7")))
+    ws_q.freeze_panes = "B5"
+
     # ------------------------------------------------------------------ Coûts (formules)
     if couts and "lignes" in couts:
         ws_k = nouvelle("Coûts")
@@ -213,6 +231,49 @@ def build_xlsx(nom_projet, zones_entree, calcul, morphologies=None):
             entete(ws_k, 22, ["Zone", "Sites", "CAPEX (k€)", "OPEX annuel (k€)"])
             for i, zc in enumerate(couts["zones"], start=23):
                 corps(ws_k, i, [_nom_zone(zones_entree, zc["id"]), zc["n_sites"], round(zc["capex_k"], 2), round(zc["opex_an_k"], 2)], {2: FMT_ENTIER, 3: FMT_1, 4: FMT_1})
+
+    # ------------------------------------------------------------------ Scénarios
+    if comparaison and len(comparaison["scenarios"]) > 1:
+        sc = comparaison["scenarios"]
+        ws_s = nouvelle("Scénarios")
+        titre(ws_s, "Comparaison de scénarios", "Les valeurs imposées par un scénario s'appliquent à toutes les zones ; les écarts sont mesurés par rapport au projet actuel (colonne B).")
+        entete(ws_s, 4, ["Indicateur"] + [s["nom"] for s in sc], {1: 30, **{i: 22 for i in range(2, 3 + len(sc))}})
+        def val(s, f, defaut="-"):
+            return f(s) if s.get("ok") else defaut
+        def libelle_modifs(m):
+            if not m:
+                return "-"
+            return "; ".join(f"abonnés {v:+g} %" if k == "croissance_abonnes_pct" else f"{LABELS.get(k, (k, ''))[0]} = {v:g}" for k, v in m.items())
+        lignes_s = [("Modifications", [libelle_modifs(s["modifs"]) for s in sc], None),
+                    ("Sites (couverture)", [val(s, lambda s: s["total"]["n_couv"]) for s in sc], FMT_ENTIER),
+                    ("Sites (capacité)", [val(s, lambda s: s["total"]["n_cap"]) for s in sc], FMT_ENTIER),
+                    ("Sites retenus", [val(s, lambda s: s["total"]["n_final"]) for s in sc], FMT_ENTIER),
+                    ("CAPEX (k€)", [val(s, lambda s: s["couts"]["capex_k"] if s.get("couts") else "-") for s in sc], FMT_1),
+                    ("OPEX annuel (k€)", [val(s, lambda s: s["couts"]["opex_an_k"] if s.get("couts") else "-") for s in sc], FMT_1),
+                    ("Coût total sur l'horizon (k€)", [val(s, lambda s: s["couts"]["total_horizon_k"] if s.get("couts") else "-") for s in sc], FMT_1),
+                    ("Coût par abonné (€)", [val(s, lambda s: s["couts"]["cout_par_abonne_eur"] if s.get("couts") else "-") for s in sc], FMT_ENTIER),
+                    ("Spectre requis (MHz)", [val(s, lambda s: s["spectre"]["bande_requise_mhz"] if s.get("spectre") else "-") for s in sc], FMT_1)]
+        for i, (lib, valeurs, fmt) in enumerate(lignes_s, start=5):
+            corps(ws_s, i, [lib] + valeurs, {k: fmt for k in range(2, 2 + len(sc))} if fmt else None)
+        ligne_ecart = 5 + len(lignes_s)
+        for rang, (lib, ligne_src) in enumerate([("Écart des sites retenus (%)", 8), ("Écart du coût total (%)", 11)]):
+            valeurs = [None] + [f'=IF(AND(ISNUMBER({lettre(c)}{ligne_src}),ISNUMBER($B{ligne_src}),$B{ligne_src}<>0),{lettre(c)}{ligne_src}/$B{ligne_src}-1,"-")' for c in range(3, 2 + len(sc))]
+            corps(ws_s, ligne_ecart + rang, [lib, None] + valeurs[1:], {k: "+0%;-0%;0%" for k in range(3, 2 + len(sc))})
+        for s in sc:
+            if not s.get("ok"):
+                ws_s.cell(row=ligne_ecart + 3, column=1, value="Erreurs").font = Font(bold=True, color="B91C1C")
+                break
+        for k, s in enumerate(sc):
+            if not s.get("ok"):
+                ws_s.cell(row=ligne_ecart + 3, column=2 + k, value=s.get("erreur", "")).font = Font(color="B91C1C")
+        graphe = BarChart()
+        graphe.type, graphe.style, graphe.title = "col", 10, "Sites retenus par scénario"
+        graphe.height, graphe.width = 8.5, 16
+        graphe.add_data(Reference(ws_s, min_col=2, max_col=1 + len(sc), min_row=8, max_row=8), from_rows=True, titles_from_data=False)
+        graphe.set_categories(Reference(ws_s, min_col=2, max_col=1 + len(sc), min_row=4, max_row=4))
+        graphe.legend = None
+        ws_s.add_chart(graphe, f"A{ligne_ecart + 6}")
+        ws_s.freeze_panes = "B5"
 
     # ------------------------------------------------------------------ Fréquences
     if freq and "options" in freq:

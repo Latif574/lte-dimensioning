@@ -126,3 +126,26 @@ def test_clic_a_cote_d_un_champ_ne_l_active_pas(page):
     assert pg.evaluate(actif) != "np-abo"
     pg.locator("#np-abo").click()                                                     # un clic sur le champ l'active
     assert pg.evaluate(actif) == "np-abo"
+
+
+def test_qualite_de_service_et_scenarios(page):
+    pg = page
+    menu(pg, "Fichier", "Exemple du cours")
+    pg.wait_for_function("document.querySelector('#st-total').textContent.includes('201 sites')")
+    # onglet « Qualité de service »
+    pg.locator("#menubar").get_by_text("Dimensionnement", exact=True).click()
+    pg.get_by_text("Qualité de service", exact=True).first.click()
+    zone(pg).click()
+    texte = pg.inner_text("#t-qos")
+    assert "Blocage (Erlang B)" in texte and "Débit au bord de cellule (DL)" in texte
+    # scénarios : un scénario à 800 MHz demande moins de sites que le projet actuel
+    pg.locator("#menubar").get_by_text("Dimensionnement", exact=True).click()
+    pg.get_by_text("Comparer des scénarios…", exact=True).first.click()
+    pg.get_by_text("+ Ajouter", exact=True).click()
+    pg.locator(".modale .sc-edition select").first.select_option("800")
+    pg.get_by_text("Comparer avec le projet actuel", exact=True).click()
+    pg.wait_for_selector("table.comparaison")
+    assert "Projet actuel" in pg.inner_text("table.comparaison") and "Scénario 1" in pg.inner_text("table.comparaison")
+    pg.locator(".modale-fond button", has_text="Fermer").click()
+    assert pg.eval_on_selector("[data-histo=annuler]", "e => !e.disabled")        # l'ajout d'un scénario est annulable
+    assert pg.erreurs == []

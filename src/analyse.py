@@ -5,7 +5,7 @@ par l'interface web (canvas) ou par le rapport PDF.
 """
 import math
 
-from src import propagation
+from src import erlang, propagation
 from src.dimensioning import PARAMS_DEFAUT, dimensionner
 
 PENETRATIONS = (0, 5, 10, 15, 20, 25)
@@ -77,6 +77,19 @@ def bandes(params):
     return {"bandes": lignes, "actuelle": p["f_mhz"]}
 
 
+def blocage_vs_sites(params, points=40):
+    """Probabilité de blocage (Erlang B, en %) selon le nombre de sites, autour du résultat."""
+    p = {**PARAMS_DEFAUT, **params}
+    base = dimensionner(**p)
+    slots, activite = base["qos_slots"], base["qos_activite"]
+    n0 = base["n_final"]
+    n_max = max(10, 2 * n0)
+    pas = max(1, n_max // points)
+    x = list(range(pas, n_max + 1, pas))
+    y = [100 * erlang.erlang_b(slots, p["n_abonnes"] * activite / (n * p["n_secteurs"])) if slots >= 1 else 100.0 for n in x]
+    return {"x": x, "y": y, "cible": p["blocage_max_pct"], "actuel": n0, "blocage_actuel": base["qos_blocage_pct"], "slots": slots}
+
+
 def tous_les_graphiques(params, autres_marges_db):
     """Les trois graphiques d'analyse pour un jeu de paramètres."""
     p = {**PARAMS_DEFAUT, **params}
@@ -87,4 +100,5 @@ def tous_les_graphiques(params, autres_marges_db):
                         "actuelle": p["marges_db"] - autres_marges_db},
         "abonnes": {**sites_vs_abonnes(p), "actuel": p["n_abonnes"]},
         "bandes": bandes(p),
+        "qos": blocage_vs_sites(p),
     }

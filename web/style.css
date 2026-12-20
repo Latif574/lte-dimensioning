@@ -288,3 +288,13 @@ table.evenements td:last-child { white-space: normal; }
 .zone-onglets .onglets-corps { flex: 1; }
 .zone-onglets .formulaire { padding: 14px 16px; }
 .zone-onglets .hyp-page { max-height: none; padding-right: 16px; }
+
+/* Comparaison de scénarios */
+.scenarios .sc-barre { display: flex; flex-wrap: wrap; gap: 6px; margin: 8px 0; }
+.scenarios .sc-edition { border: 1px solid var(--bordure); border-radius: 6px; padding: 10px 12px; margin-bottom: 10px; max-height: 280px; overflow: auto; }
+.scenarios .sc-actions { margin: 8px 0; }
+.scenarios .sc-resultats { overflow: auto; max-height: 340px; }
+table.comparaison td.num, table.comparaison th.num { text-align: right; }
+table.comparaison td.meilleur { background: rgba(16, 185, 129, .18); font-weight: 600; }
+.barre-sc { height: 6px; background: var(--panneau2); border-radius: 3px; margin-top: 3px; }
+.barre-sc span { display: block; height: 100%; background: var(--accent); border-radius: 3px; }

@@ -3,6 +3,11 @@
 Chaque version est affichée en bas à droite de l'application (`v2026-12-19f`), dans Aide > Diagnostic et nouveautés, et dans le terminal au lancement
 de `python server.py` (avec le dossier d'où le serveur tourne).
 
+## 2026-12-20j
+- **Qualité de service** : onglet « Qualité de service » (utilisateurs simultanés par cellule, charge, blocage d'Erlang B, débit au bord de cellule), paramètre « Blocage maximal visé » (0 = non utilisé, aucun effet sur les résultats existants), graphique « Blocage selon le nombre de sites », section dans le PDF et feuille dans l'Excel.
+- **Comparaison de scénarios** : Dimensionnement > Comparer des scénarios (jusqu'à 6, enregistrés dans le projet) ; section dans le PDF et feuille dans l'Excel.
+- **Rapport d'une zone court** : 6 pages au lieu de 10 (couverture, résumé, hypothèses et méthode, bilan, capacité et qualité de service, coûts, sensibilité, recommandations).
+
 ## 2026-12-20i
 - La liste de la bande de fréquence indique le **modèle de propagation** de chaque choix (Okumura-Hata, COST231-Hata, extrapolé), et le champ s'appelle « Bande de fréquence et modèle de propagation ».
 - Un clic **à côté d'un champ** (libellé, vide, unité) n'ouvre plus ce champ : seul un clic sur le champ lui-même l'active.

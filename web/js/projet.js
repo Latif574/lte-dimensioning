@@ -21,7 +21,7 @@ export function nouveauProjet(config, nom = 'Projet sans titre') {
   return {
     format: FORMAT, version: VERSION, id: uid('p'), nom,
     creeLe: maintenant, modifieLe: maintenant,
-    hypotheses: { ...config.hypotheses }, zones: [],
+    hypotheses: { ...config.hypotheses }, zones: [], scenarios: [],
   };
 }
 
@@ -40,6 +40,20 @@ export function serialiser(p) {
   const copie = { ...reste, modifieLe: new Date().toISOString(),
     zones: zones.map(({ resultat, erreur, ...z }) => z) };
   return JSON.stringify(copie, null, 2);
+}
+
+/* Scénarios : seuls des nombres finis, sur des clés d'hypothèses connues. */
+function nettoyerScenarios(liste, config) {
+  if (!Array.isArray(liste)) return [];
+  return liste.slice(0, 6).filter((s) => s && typeof s === 'object').map((s, i) => {
+    const hyp = {};
+    if (s.hypotheses && typeof s.hypotheses === 'object') {
+      for (const cle of Object.keys(config.hypotheses)) if (typeof s.hypotheses[cle] === 'number' && isFinite(s.hypotheses[cle])) hyp[cle] = s.hypotheses[cle];
+    }
+    const sortie = { nom: typeof s.nom === 'string' && s.nom.trim() ? s.nom.trim().slice(0, 40) : `Scénario ${i + 1}`, hypotheses: hyp };
+    if (typeof s.croissance_abonnes_pct === 'number' && isFinite(s.croissance_abonnes_pct) && s.croissance_abonnes_pct > -100) sortie.croissance_abonnes_pct = s.croissance_abonnes_pct;
+    return sortie;
+  });
 }
 
 const nombre = (v, defaut) => (typeof v === 'number' && isFinite(v) ? v : defaut);
@@ -83,6 +97,7 @@ export function charger(texte, config) {
     }
     p.zones.push(zone);
   });
+  p.scenarios = nettoyerScenarios(o.scenarios, config);
   return p;
 }
 

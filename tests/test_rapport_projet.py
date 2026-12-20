@@ -55,7 +55,7 @@ def test_pdf_projet_une_zone_et_pages():
 def test_excel_projet_structure():
     openpyxl = pytest.importorskip("openpyxl")
     wb = openpyxl.load_workbook(io.BytesIO(export_projet_excel(DONNEES)))
-    assert wb.sheetnames == ["Résumé", "Zones", "Bilan de liaison", "Capacité", "Coûts", "Fréquences", "Paramètres radio"]
+    assert wb.sheetnames == ["Résumé", "Zones", "Bilan de liaison", "Capacité", "Qualité de service", "Coûts", "Fréquences", "Paramètres radio"]
     assert wb["Zones"]["A5"].value == "Dakar" and wb["Zones"]["G5"].value == 201
     assert wb["Zones"]["J7"].value.startswith("Erreur")                  # la zone invalide est signalée, pas bloquante
     assert len(wb["Zones"]._charts) == 1 and len(wb["Coûts"]._charts) == 1

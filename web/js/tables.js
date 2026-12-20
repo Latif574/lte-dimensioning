@@ -117,6 +117,25 @@ export function tableCapacite(r) {
   ]);
 }
 
+/* ---------- Qualité de service ---------- */
+export function tableQos(r) {
+  const p = r.params, active = r.qos_cible_pct > 0;
+  const verdict = (ok) => (ok ? ' ✔' : ' ✘');
+  return grille(['Grandeur', 'Formule', 'Application', { t: 'Résultat', num: true }], [
+    { cells: ['Utilisateurs simultanés par cellule', '⌊ débit cellule / débit cible ⌋', `⌊ ${fr(r.debit_cellule_mbps, 1)} / ${fr(p.debit_dl_user_mbps, 1)} ⌋`, N(String(r.qos_slots))] },
+    { cells: ['Activité d\'un abonné', '1 / overbooking', `1 / ${fr(r.overbooking_utilise, 1)}`, N(fr(100 * r.qos_activite, 1) + ' %')] },
+    { cells: ['Abonnés par cellule (au résultat)', 'abonnés / (sites x secteurs)', `${entier(p.n_abonnes)} / (${entier(r.n_final)} x ${p.n_secteurs})`, N(fr(p.n_abonnes / (r.n_final * p.n_secteurs), 0))] },
+    { cells: ['Trafic offert par cellule', 'abonnés par cellule x activité', `${fr(p.n_abonnes / (r.n_final * p.n_secteurs), 0)} x ${fr(r.qos_activite, 3)}`, N(fr(r.qos_charge_erl, 2) + ' Erl')] },
+    { cells: ['Charge de la cellule', 'trafic offert / utilisateurs simultanés', `${fr(r.qos_charge_erl, 2)} / ${r.qos_slots}`, N(fr(r.qos_charge_pct, 0) + ' %')] },
+    { total: true, cells: ['Blocage (Erlang B)', 'B(utilisateurs simultanés ; trafic offert)', `B(${r.qos_slots} ; ${fr(r.qos_charge_erl, 2)})`, N(fr(r.qos_blocage_pct, 2) + ' %' + (active ? verdict(r.qos_ok) : ''), active && !r.qos_ok)] },
+    { cells: ['Blocage maximal visé', 'paramètre', active ? 'critère actif' : 'critère non utilisé (indicateur seulement)', N(active ? fr(r.qos_cible_pct, 1) + ' %' : '-')] },
+    { cells: ['Sites exigés par la qualité de service', 'plus petit N tel que B ≤ blocage visé', active ? 'inclus dans la capacité' : '-', N(active ? String(r.qos_n_sites) : '-')] },
+    { cells: ['Débit au bord de cellule (DL)', 'PRB du bord x 180 kHz x efficacité au SINR requis', `${p.prb_bord_dl} PRB, SINR ${fr(r.sinr_dl_utilise, 1)} dB`, N(fr(r.debit_bord_dl_mbps, 2) + ' Mbit/s' + verdict(r.bord_dl_ok), !r.bord_dl_ok)] },
+    { cells: ['Débit au bord de cellule (UL)', 'PRB UL x 180 kHz x efficacité au SINR requis', `${p.ul_prb} PRB, SINR ${fr(r.sinr_ul_utilise, 1)} dB`, N(fr(r.debit_bord_ul_mbps, 2) + ' Mbit/s' + verdict(r.bord_ul_ok), !r.bord_ul_ok)] },
+    { cells: ['Débits cibles par utilisateur', 'paramètres', 'DL / UL', N(`${fr(p.debit_dl_user_mbps, 1)} / ${fr(p.debit_ul_user_mbps, 1)} Mbit/s`)] },
+  ]);
+}
+
 /* ---------- Coûts ---------- */
 const kEur = (x, n = 1) => fr(x, n) + ' k€';
 

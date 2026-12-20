@@ -1,5 +1,5 @@
 """Orchestration : N = max(N_couv, N_cap)."""
-from src import capacity, coverage, link_budget, mcs, propagation
+from src import capacity, coverage, erlang, link_budget, mcs, propagation
 
 PRB_HZ = 180e3  # un PRB = 12 sous-porteuses x 15 kHz = 180 kHz
 
@@ -35,6 +35,7 @@ PARAMS_DEFAUT = {
     "part_heure_chargee": 0.07,  # part du trafic journalier en heure chargée
     "efficacite_ul": 1.0,        # efficacité spectrale moyenne en montant
     "ul_part_trafic": 0.25,      # trafic montant / trafic descendant
+    "blocage_max_pct": 0,        # qualité de service : blocage maximal visé (Erlang B) en % ; 0 = non utilisé
 }
 
 
@@ -70,6 +71,8 @@ def valider(p):
         raise ValueError("L'efficacité spectrale en montant doit être strictement positive.")
     if p["ul_part_trafic"] < 0:
         raise ValueError("La part de trafic montant ne peut pas être négative.")
+    if not 0 <= p["blocage_max_pct"] < 50:
+        raise ValueError("Le blocage maximal visé doit être compris entre 0 et 50 %.")
 
 
 def dimensionner(**kwargs):
@@ -131,6 +134,25 @@ def dimensionner(**kwargs):
     ncap_ul = capacity.ceil_propre(trafic_ul / d_site_ul)
     ncap = max(ncap_dl, ncap_ul)
 
+    # 5b. Qualité de service : une cellule sert au plus `slots` utilisateurs à la fois au débit cible ;
+    # un abonné est actif avec la probabilité 1/overbooking ; la probabilité qu'aucun « canal » ne soit libre est donnée par Erlang B.
+    slots = int(users_cell)
+    activite = 1 / overbooking
+    cible = p["blocage_max_pct"] / 100
+    n_qos = None
+    if cible > 0:
+        if slots < 1:
+            raise ValueError("La cellule ne peut pas servir un utilisateur au débit cible : augmentez la bande ou baissez le débit cible.")
+        a_max = erlang.trafic_max(slots, cible)      # trafic offert maximal par cellule pour respecter le blocage visé
+        n_qos = capacity.ceil_propre(p["n_abonnes"] * activite / (a_max * p["n_secteurs"]))
+        ncap = max(ncap, n_qos)
+    n_final = max(nc, ncap)
+    charge_erl = p["n_abonnes"] / (n_final * p["n_secteurs"]) * activite
+    blocage = erlang.erlang_b(slots, charge_erl) if slots >= 1 else 1.0
+    eff_bord_dl, eff_bord_ul = mcs.efficacite_pour_sinr(sinr_dl), mcs.efficacite_pour_sinr(sinr_ul)
+    debit_bord_dl = p["prb_bord_dl"] * PRB_HZ / 1e6 * eff_bord_dl
+    debit_bord_ul = p["ul_prb"] * PRB_HZ / 1e6 * eff_bord_ul
+
     # 6. Résultat final
     return {
         "sensibilite_dl": s_dl, "sensibilite_ul": s_ul,
@@ -155,8 +177,14 @@ def dimensionner(**kwargs):
         "debit_cellule_ul_mbps": d_cell_ul, "debit_site_ul_mbps": d_site_ul,
         "trafic_ul_mbps": trafic_ul, "n_cap_ul": ncap_ul,
         "n_cap": ncap,
+        "qos_slots": slots, "qos_activite": activite, "qos_charge_erl": charge_erl,
+        "qos_charge_pct": 100 * charge_erl / slots if slots else 100.0, "qos_blocage_pct": 100 * blocage,
+        "qos_cible_pct": p["blocage_max_pct"], "qos_n_sites": n_qos,
+        "qos_ok": (blocage <= cible + 1e-12) if cible > 0 else None,
+        "debit_bord_dl_mbps": debit_bord_dl, "debit_bord_ul_mbps": debit_bord_ul,
+        "bord_dl_ok": debit_bord_dl >= p["debit_dl_user_mbps"] - 1e-9, "bord_ul_ok": debit_bord_ul >= p["debit_ul_user_mbps"] - 1e-9,
         "limitant_capacite": "montant" if ncap_ul > ncap_dl else "descendant",
-        "n_final": max(nc, ncap),
+        "n_final": n_final,
         "limitant": "couverture" if nc >= ncap else "capacité",
     }
 

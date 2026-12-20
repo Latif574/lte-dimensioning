@@ -19,7 +19,7 @@ ENTIERS = {"n_secteurs", "ul_prb", "n_abonnes", "type_zone", "efficacite_auto", 
 PRB_PAR_BANDE = {1.4: 6, 3: 15, 5: 25, 10: 50, 15: 75, 20: 100}
 
 
-VERSION = "2026-12-20i : modèle de propagation dans la liste, clic hors champ corrigé"
+VERSION = "2026-12-20j : qualité de service, scénarios, rapport de zone court"
 SURFACE_MAX_MODELE_KM2 = 5000
 
 
@@ -175,16 +175,91 @@ def _projet_calcule(donnees):
     return nom, zones, calculer_projet(donnees)
 
 
+MAX_SCENARIOS = 6
+
+
+def appliquer_scenario(donnees, scenario):
+    """Copie du projet avec les changements du scénario : valeurs imposées à toutes les zones, croissance des abonnés."""
+    defauts = projet.hypotheses_defaut()
+    hyp = dict(donnees.get("hypotheses") or {})
+    imposees = scenario.get("hypotheses") or {}
+    if not isinstance(imposees, dict):
+        raise ValueError("Scénario invalide.")
+    for cle, valeur in imposees.items():
+        if cle not in defauts:
+            raise ValueError(f"Paramètre inconnu dans le scénario : « {cle} ».")
+        if isinstance(valeur, bool) or not isinstance(valeur, (int, float)) or not math.isfinite(valeur):
+            raise ValueError(f"Valeur invalide pour « {cle} » dans le scénario.")
+        hyp[cle] = valeur
+    try:
+        croissance = float(scenario.get("croissance_abonnes_pct") or 0)
+    except (TypeError, ValueError):
+        raise ValueError("Croissance des abonnés invalide.")
+    if not math.isfinite(croissance) or croissance <= -100:
+        raise ValueError("Croissance des abonnés invalide.")
+    zones = []
+    for z in donnees.get("zones") or []:
+        if not isinstance(z, dict):
+            zones.append(z)
+            continue
+        z = dict(z)
+        propres = {k: v for k, v in (z.get("parametres") or {}).items() if k not in imposees} if isinstance(z.get("parametres"), dict) else {}
+        z["parametres"] = propres                    # la valeur du scénario l'emporte sur celle d'une zone
+        if croissance and isinstance(z.get("n_abonnes"), (int, float)):
+            z["n_abonnes"] = max(1, round(z["n_abonnes"] * (1 + croissance / 100)))
+        zones.append(z)
+    return {**donnees, "hypotheses": hyp, "zones": zones}
+
+
+def comparer_scenarios(donnees):
+    """Calcule le projet actuel puis chaque scénario ; renvoie les chiffres à comparer."""
+    scenarios = donnees.get("scenarios") or []
+    if not isinstance(scenarios, list):
+        raise ValueError("Scénarios invalides.")
+    if len(scenarios) > MAX_SCENARIOS:
+        raise ValueError(f"Trop de scénarios (maximum {MAX_SCENARIOS}).")
+    sortie = []
+    for i, sc in enumerate([{"nom": "Projet actuel"}] + [s for s in scenarios]):
+        if not isinstance(sc, dict):
+            raise ValueError("Scénario invalide.")
+        nom = str(sc.get("nom") or f"Scénario {i}")[:40]
+        ligne = {"nom": nom, "modifs": {**(sc.get("hypotheses") or {}), **({"croissance_abonnes_pct": sc["croissance_abonnes_pct"]} if sc.get("croissance_abonnes_pct") else {})}}
+        try:
+            calc = calculer_projet(appliquer_scenario(donnees, sc))
+        except ValueError as erreur:
+            ligne.update({"ok": False, "erreur": str(erreur)})
+            sortie.append(ligne)
+            continue
+        t, c, f = calc["total"], calc.get("couts") or {}, calc.get("frequences") or {}
+        if not t["n_zones_ok"]:
+            premiere = next((z["erreur"] for z in calc["zones"] if not z["ok"]), "aucune zone calculable")
+            ligne.update({"ok": False, "erreur": premiere})
+            sortie.append(ligne)
+            continue
+        ligne.update({
+            "ok": True, "total": t, "n_zones_en_erreur": t["n_zones"] - t["n_zones_ok"],
+            "limitants": sorted({z["res"]["limitant"] for z in calc["zones"] if z["ok"]}),
+            "couts": {k: c[k] for k in ("capex_k", "opex_an_k", "total_horizon_k", "cout_par_abonne_eur", "horizon_ans") if k in c},
+            "spectre": {k: f[k] for k in ("bande_requise_mhz", "faisable", "bande_totale_mhz", "motif") if k in f},
+        })
+        sortie.append(ligne)
+    return {"scenarios": sortie}
+
+
 def rapport_projet_pdf(donnees):
     from src import rapport_projet
     nom, zones, calcul = _projet_calcule(donnees)
-    return rapport_projet.build_pdf_projet(nom, zones, calcul, MORPHOLOGIES)
+    court = donnees.get("format") == "zone"
+    comparaison = comparer_scenarios(donnees) if donnees.get("scenarios") and not court else None
+    return rapport_projet.build_pdf_projet(nom, zones, calcul, MORPHOLOGIES, comparaison=comparaison, court=court)
 
 
 def export_projet_excel(donnees):
     from src import export_excel
     nom, zones, calcul = _projet_calcule(donnees)
-    return export_excel.build_xlsx(nom, zones, calcul, MORPHOLOGIES)
+    court = donnees.get("format") == "zone"
+    comparaison = comparer_scenarios(donnees) if donnees.get("scenarios") and not court else None
+    return export_excel.build_xlsx(nom, zones, calcul, MORPHOLOGIES, comparaison=comparaison)
 
 
 class Handler(SimpleHTTPRequestHandler):
@@ -241,7 +316,7 @@ class Handler(SimpleHTTPRequestHandler):
         self.wfile.write(octets)
 
     def do_POST(self):
-        routes = {"/api/dimensionner", "/api/graphiques", "/api/rapport", "/api/projet/calculer", "/api/projet/rapport", "/api/projet/excel"}
+        routes = {"/api/dimensionner", "/api/graphiques", "/api/rapport", "/api/projet/calculer", "/api/projet/rapport", "/api/projet/excel", "/api/projet/scenarios"}
         if self.path not in routes:
             return self._json(404, {"erreur": "Adresse inconnue."})
         try:
@@ -255,6 +330,8 @@ class Handler(SimpleHTTPRequestHandler):
                 self._json(200, calculer(donnees))
             elif self.path == "/api/projet/calculer":
                 self._json(200, calculer_projet(donnees))
+            elif self.path == "/api/projet/scenarios":
+                self._json(200, comparer_scenarios(donnees))
             elif self.path == "/api/graphiques":
                 self._json(200, graphiques(donnees))
             elif self.path == "/api/projet/rapport":

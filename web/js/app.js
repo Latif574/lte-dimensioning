@@ -9,6 +9,7 @@ import { dialogueGeometrie } from './geometrie.js';
 import { dialogueNouveauProjet } from './assistant.js';
 import { PageGraphiques } from './graphiques.js';
 import { Historique } from './historique.js';
+import { dialogueScenarios } from './scenarios.js';
 import { initLangue, langueActive, changerLangue, locale } from './i18n.js';
 
 const MAX_SITES_ZONE = 2500;
@@ -354,6 +355,17 @@ async function diagnostic() {
   try { serveur = await appel('/api/diagnostic'); } catch { /* serveur arrêté : le dialogue le signale */ }
   D.aideDiagnostic(serveur, historique.passe.length);
 }
+async function comparerScenarios() {
+  if (!aProjet()) return;
+  const avant = instantane();
+  const liste = await dialogueScenarios({ scenarios: etat.projet.scenarios || [], hypotheses: etat.projet.hypotheses,
+    comparer: (sc) => appel('/api/projet/scenarios', { ...corpsProjet(etat.projet), scenarios: sc }) });
+  if (JSON.stringify(liste) === JSON.stringify(etat.projet.scenarios || [])) return;
+  memoriser('Scénarios', avant);
+  etat.projet.scenarios = liste;
+  marquerModifie(); majBoutons();
+  journal('info', `Scénarios enregistrés dans le projet (${liste.length}).`);
+}
 async function validationTD() {
   try { D.dialogueValidation(await appel('/api/validation')); } catch (e) { journal('erreur', 'Cas de validation impossibles : ' + e.message); }
 }
@@ -362,6 +374,7 @@ async function validationTD() {
 const corpsProjet = (p) => ({
   nom: p.nom, hypotheses: p.hypotheses,
   zones: p.zones.map((z) => ({ id: z.id, nom: z.nom, morphologie: z.morphologie, surface_km2: z.surface_km2, n_abonnes: z.n_abonnes, penetration_db: z.penetration_db, parametres: z.parametres || {} })),
+  scenarios: p.scenarios || [],
 });
 
 async function calculerTout(raison = 'manuel') {
@@ -476,6 +489,7 @@ function rendreArbre() {
       { cle: 'r-bilan', type: 'res', id: 'bilan', libelle: 'Bilan de liaison', ico: 'graphique' },
       { cle: 'r-couv', type: 'res', id: 'couverture', libelle: 'Couverture', ico: 'graphique' },
       { cle: 'r-cap', type: 'res', id: 'capacite', libelle: 'Capacité', ico: 'graphique' },
+      { cle: 'r-qos', type: 'res', id: 'qos', libelle: 'Qualité de service', ico: 'graphique' },
       { cle: 'r-couts', type: 'res', id: 'couts', libelle: 'Coûts', ico: 'graphique' },
       { cle: 'r-freq', type: 'res', id: 'frequences', libelle: 'Fréquences', ico: 'graphique' },
     ] },
@@ -544,7 +558,7 @@ function rendreTables() {
   const p = etat.projet;
   const vide = (id, texte) => { const c = vider($('#t-' + id)); c.append(T.message(texte)); };
   const zones = p ? p.zones : [];
-  if (!p) { ['resultats', 'sites', 'bilan', 'couverture', 'capacite', 'couts', 'frequences'].forEach((i) => vide(i, 'Ouvrez ou créez un projet.')); ongletsTables.badge('sites', null); return; }
+  if (!p) { ['resultats', 'sites', 'bilan', 'couverture', 'capacite', 'qos', 'couts', 'frequences'].forEach((i) => vide(i, 'Ouvrez ou créez un projet.')); ongletsTables.badge('sites', null); return; }
   const morph = etat.config.morphologies;
   const selId = etat.selection.type === 'zone' ? etat.selection.id : null;
   vider($('#t-resultats')).append(T.tableResultats(p, morph, selId, (id) => choisir('zone', id)));
@@ -568,7 +582,7 @@ function rendreTables() {
     if (!z || !z.resultat) { c.append(T.message(zones.length ? 'Résultat indisponible : calcul en attente ou zone en erreur.' : 'Aucune zone d\'étude.')); return; }
     c.append(T.enTeteZone(z, morph), f(z.resultat));
   };
-  detail('bilan', T.tableBilan); detail('couverture', T.tableCouverture); detail('capacite', T.tableCapacite);
+  detail('bilan', T.tableBilan); detail('couverture', T.tableCouverture); detail('capacite', T.tableCapacite); detail('qos', T.tableQos);
   const complement = (id, type, libelle, contenu) => vider($('#t-' + id)).append(
     h('div', { class: 'tableau-barre' }, h('button', { class: 'btn petit', type: 'button', onclick: () => modifierComplements(type) }, icone('reglages', 14), libelle)), contenu);
   complement('couts', 'couts', 'Modifier les prix…', T.tableCouts(p.couts, zones));
@@ -619,7 +633,7 @@ async function exporterExcel() {
 const nomFichier = (s) => s.replace(/[\\/:*?"<>|\s]+/g, '_');
 function corpsZone(z) {
   const c = corpsProjet(etat.projet);
-  return { ...c, nom: `${etat.projet.nom} : ${z.nom}`, zones: c.zones.filter((o) => o.id === z.id) };
+  return { ...c, format: 'zone', nom: `${etat.projet.nom} : ${z.nom}`, zones: c.zones.filter((o) => o.id === z.id), scenarios: [] };
 }
 async function rapportPdf(id) {
   const z = typeof id === 'string' ? etat.projet.zones.find((o) => o.id === id) : zoneDetail();
@@ -740,7 +754,8 @@ function definirMenus() {
       { label: 'Capacité', disabled: () => !aProjet(), action: () => ongletsTables.choisir('capacite') },
       { label: 'Coûts', disabled: () => !aProjet(), action: () => ongletsTables.choisir('couts') },
       { label: 'Répartition des fréquences', disabled: () => !aProjet(), action: () => ongletsTables.choisir('frequences') },
-      bientot('Qualité de service'),
+      { label: 'Qualité de service', disabled: () => !aProjet(), action: () => ongletsTables.choisir('qos') },
+      { label: 'Comparer des scénarios…', disabled: () => !aProjet(), action: comparerScenarios },
       { sep: true },
       { label: 'Cas de validation du TD…', aide: 'Bilan de liaison et Erlang B du TD, recalculés et contrôlés', action: validationTD },
     ] },
@@ -832,7 +847,7 @@ async function init() {
     surMessage: (t, e) => statut(t, e),
   });
   ongletsTables = new Onglets($('#tables-onglets'));
-  [['resultats', 'Résultats'], ['sites', 'Sites'], ['bilan', 'Bilan de liaison'], ['couverture', 'Couverture'], ['capacite', 'Capacité'], ['couts', 'Coûts'], ['frequences', 'Fréquences']]
+  [['resultats', 'Résultats'], ['sites', 'Sites'], ['bilan', 'Bilan de liaison'], ['couverture', 'Couverture'], ['capacite', 'Capacité'], ['qos', 'Qualité de service'], ['couts', 'Coûts'], ['frequences', 'Fréquences']]
     .forEach(([id, l]) => ongletsTables.ajouter(id, l, h('div', { id: 't-' + id, class: 'tableau' })));
 
   $('#btn-effacer-ev').addEventListener('click', () => { etat.evenements = []; vider($('#evenements-corps tbody')); });
