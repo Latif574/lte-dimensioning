@@ -1,0 +1,56 @@
+<!DOCTYPE html>
+<html lang="fr" data-theme="clair">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Dimensionnement LTE</title>
+<link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/leaflet/1.9.4/leaflet.css">
+<link rel="stylesheet" href="style.css">
+</head>
+<body>
+<div id="app">
+  <div id="menubar" role="menubar" aria-label="Menus"></div>
+  <div id="toolbar" role="toolbar" aria-label="Barre d'outils"></div>
+  <div id="bandeau-calcul" class="bandeau-calcul" role="status" hidden><span>Paramètres modifiés : les résultats ne sont plus à jour.</span><button id="btn-bandeau-calculer" class="btn primaire petit" type="button">Recalculer (F5)</button></div>
+
+  <div id="corps">
+    <button id="rail-explorateur" class="rail-explorateur" type="button" title="Afficher l'explorateur (Ctrl+B)" aria-label="Afficher l'explorateur" hidden></button>
+    <aside id="explorateur" class="panneau" aria-label="Explorateur">
+      <div class="panneau-titre"><span>Explorateur</span><button id="btn-replier-explorateur" class="icone-btn" type="button" title="Masquer l'explorateur (Ctrl+B)" aria-label="Masquer l'explorateur"></button></div>
+      <div id="arbre" class="arbre" role="tree"></div>
+    </aside>
+    <div id="sep-explorateur" class="separateur v" role="separator" aria-orientation="vertical" title="Redimensionner"></div>
+
+    <section id="centre">
+      <div id="docs" class="docs"></div>
+
+      <div id="sep-tables" class="separateur h" role="separator" aria-orientation="horizontal" title="Redimensionner"></div>
+      <section id="tables" class="panneau" aria-label="Tableaux">
+        <div id="tables-onglets" class="tables-onglets"></div>
+      </section>
+
+      <div id="sep-evenements" class="separateur h" role="separator" aria-orientation="horizontal" title="Redimensionner"></div>
+      <section id="evenements" class="panneau" aria-label="Événements">
+        <div class="panneau-titre"><span>Événements</span><button id="btn-effacer-ev" class="lien petit" type="button">Effacer</button></div>
+        <div id="evenements-corps"><table class="grille evenements"><tbody></tbody></table></div>
+      </section>
+    </section>
+  </div>
+
+  <footer id="statut">
+    <span id="st-msg">Prêt</span>
+    <span id="st-projet" class="st-bloc"></span>
+    <span id="st-total" class="st-bloc"></span>
+    <span id="st-coord" class="st-bloc"></span>
+    <span id="st-zoom" class="st-bloc"></span>
+    <span id="st-version" class="st-bloc" title="Version de l'outil (Aide > Diagnostic)"></span>
+  </footer>
+</div>
+
+<script src="https://cdnjs.cloudflare.com/ajax/libs/leaflet/1.9.4/leaflet.js"></script>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/Chart.js/4.4.1/chart.umd.min.js"></script>
+<script src="geo.js"></script>
+<script src="charts.js"></script>
+<script type="module" src="js/app.js"></script>
+</body>
+</html>
