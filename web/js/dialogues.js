@@ -16,7 +16,7 @@ export const GROUPES_HYPOTHESES = [
     champ('overbooking', 'Overbooking (0 = automatique)', '', { min: 0, step: 1, aide: 'Nombre d\'abonnés par utilisateur actif. 0 : débit cible / trafic par abonné.' }),
   ] },
   { titre: 'Radio', champs: [
-    champ('f_mhz', 'Fréquence', 'MHz', { min: 1500, max: 2000, step: 50, aide: 'COST231-Hata est valable de 1500 à 2000 MHz.' }),
+    champ('f_mhz', 'Bande de fréquence', 'MHz', { options: [{ v: 700, t: '700 MHz (bande 28)' }, { v: 800, t: '800 MHz (bande 20)' }, { v: 900, t: '900 MHz (bande 8)' }, { v: 1800, t: '1800 MHz (bande 3)' }, { v: 2100, t: '2100 MHz (bande 1)' }, { v: 2600, t: '2600 MHz (bande 7)' }], aide: 'Okumura-Hata sous 1500 MHz, COST231-Hata de 1500 à 2000 MHz ; au-delà de 2000 MHz le COST231-Hata est extrapolé (moins fiable). Une fréquence plus basse porte plus loin : moins de sites.' }),
     champ('bande_mhz', 'Bande passante', 'MHz', { options: [1.4, 3, 5, 10, 15, 20] }),
     champ('n_secteurs', 'Secteurs par site', '', { options: [1, 2, 3] }),
     champ('hb_m', 'Hauteur de l\'eNodeB', 'm', { min: 10, max: 200, step: 1 }),
@@ -83,6 +83,7 @@ function controle(c, valeur) {
       const v = typeof o === 'object' ? o.v : o;
       s.append(h('option', { value: String(v) }, typeof o === 'object' ? o.t : String(v).replace('.', ',')));
     });
+    if (![...s.options].some((o) => o.value === String(valeur))) s.append(h('option', { value: String(valeur) }, String(valeur).replace('.', ',') + (c.u ? ' ' + c.u : '')));   // valeur hors liste (ancien projet)
     s.value = String(valeur);
     return s;
   }
@@ -253,7 +254,7 @@ export function aidePerimetre() {
     para('Cet outil fait du ', h('strong', null, 'dimensionnement'), ' LTE : il estime combien de sites, quelle capacité et quel budget de fréquences il faut pour une zone, à partir de formules et de modèles statistiques.'),
     h('div', { class: 'aide-deux' },
       h('div', null, h('h4', null, 'Dedans'), h('ul', null,
-        h('li', null, 'Bilan de liaison descendant et montant'), h('li', null, 'Rayon de cellule (COST231-Hata) et nombre de sites de couverture'),
+        h('li', null, 'Bilan de liaison descendant et montant'), h('li', null, 'Rayon de cellule (Okumura-Hata ou COST231-Hata selon la bande) et nombre de sites de couverture'),
         h('li', null, 'Capacité : PRB, MCS, débit par cellule et par site, utilisateurs'), h('li', null, 'Plusieurs zones, chacune avec sa morphologie'),
         h('li', null, 'Table des sites, graphiques, rapports'))),
       h('div', null, h('h4', null, 'Dehors'), h('ul', null,
@@ -270,7 +271,8 @@ export function aideFormules() {
       f('Sensibilité', '−174 + 10·log10(B) + NF + SINR'),
       f('MAPL', 'P + G − pertes + diversité − sensibilité − marges'),
       f('a(hm)', '(1,1·log f − 0,7)·hm − (1,56·log f − 0,8)'),
-      f('K', '46,3 + 33,9·log f − 13,82·log hb − a(hm) + CM (− correction suburbain / rural)'),
+      f('K (COST231-Hata, 1500 à 2000 MHz)', '46,3 + 33,9·log f − 13,82·log hb − a(hm) + CM (− correction suburbain / rural)'),
+      f('K (Okumura-Hata, 150 à 1500 MHz)', '69,55 + 26,16·log f − 13,82·log hb − a(hm) (− correction suburbain / rural)'),
       f('B', '44,9 − 6,55·log hb'),
       f('Rayon', '10^((MAPL − K) / B)'),
       f('Surface d\'un site', '2,6·R² (1 secteur) · 1,73·R² (2) · 1,95·R² (3)'),
@@ -293,6 +295,7 @@ export function aideRaccourcis() {
 const NOUVEAUTES = [
   ['Abonnés à saisir', 'Le nombre d\'abonnés n\'est plus pré-rempli (nouveau projet et nouvelle zone) ; l\'import de fichier explique ce que contient le fichier.'],
   ['Excel : feuille Coûts lisible', 'Camembert du CAPEX avec pourcentages dans les parts et noms dans la légende.'],
+  ['Bandes de fréquences', 'Choix de la bande (700 à 2600 MHz) par projet ou par zone ; Okumura-Hata sous 1500 MHz ; nouveau graphique « Sites selon la bande ».'],
   ['Annuler / rétablir', 'Ctrl+Z, Ctrl+Y, flèches de la barre d\'outils et menu Édition ; 50 actions.'],
   ['Rapport d\'une zone', 'Clic droit sur la zone : rapport PDF et export Excel limités à la zone. Le bouton « Rapport PDF » de la barre d\'outils est retiré.'],
   ['Erreurs serveur lisibles', 'Plus de « Failed to fetch » muet : message clair si le serveur est arrêté ou plante.'],

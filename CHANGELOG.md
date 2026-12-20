@@ -3,6 +3,12 @@
 Chaque version est affichée en bas à droite de l'application (`v2026-12-19f`), dans Aide > Diagnostic et nouveautés, et dans le terminal au lancement
 de `python server.py` (avec le dossier d'où le serveur tourne).
 
+## 2026-12-20h
+- **Bandes de fréquences 700, 800, 900, 1800, 2100, 2600 MHz** : choix de la bande dans les paramètres radio du projet **ou de chaque zone**.
+- **Okumura-Hata** sous 1500 MHz, COST231-Hata de 1500 à 2000 MHz, COST231-Hata extrapolé (avec avertissement) jusqu'à 2700 MHz.
+- Nouveau graphique **« Sites selon la bande de fréquence »** (page Graphiques) et figure équivalente dans le rapport PDF ; recommandation chiffrée « bande plus basse ».
+- Le modèle de propagation et la fréquence de chaque zone apparaissent dans le rapport PDF et dans l'Excel.
+
 ## 2026-12-20g
 - **Abonnés à saisir** par l'ingénieur (plus de valeur pré-remplie) à la création d'un projet et d'une zone ; un message explique que ce nombre s'applique à chaque zone créée.
 - **Import de fichier** : messages explicites (fichier vide, aucun polygone, format non reconnu) et texte d'aide : le fichier ne donne que les contours.

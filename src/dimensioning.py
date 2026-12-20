@@ -106,7 +106,7 @@ def dimensionner(**kwargs):
     mapl_min = min(mapl_dl, mapl_ul)  # le sens le plus faible limite
 
     # 2. Propagation -> rayon
-    k, b = propagation.constantes_cost231(p["f_mhz"], p["hb_m"], p["hm_m"], p["cm_db"], p["type_zone"])
+    k, b = propagation.constantes(p["f_mhz"], p["hb_m"], p["hm_m"], p["cm_db"], p["type_zone"])
     r = 10 ** ((mapl_min - k) / b)
 
     # 3. Couverture
@@ -136,6 +136,7 @@ def dimensionner(**kwargs):
         "sensibilite_dl": s_dl, "sensibilite_ul": s_ul,
         "mapl_dl": mapl_dl, "mapl_ul": mapl_ul, "mapl": mapl_min,
         "sinr_dl_utilise": sinr_dl, "sinr_ul_utilise": sinr_ul,
+        "modele": propagation.modele(p["f_mhz"]),
         "k": k, "b": b, "a_hm": propagation.a_hm(p["f_mhz"], p["hm_m"]),
         "correction_zone_db": propagation.correction_zone(p["f_mhz"], p["type_zone"]),
         "cm_utilise": p["cm_db"] if p["type_zone"] == 0 else 0,

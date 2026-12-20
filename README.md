@@ -35,7 +35,7 @@ Raccourcis : Ctrl+B explorateur, Ctrl+O ouvrir, Ctrl+S enregistrer, F5 calculer,
 - `web/js/tables.js`, `dialogues.js`, `projet.js`, `util.js` : tableaux, boîtes de dialogue, fichier projet, outils
 - `web/geo.js`, `web/charts.js` : géométrie (aire, placement des sites), graphiques canvas
 - `src/link_budget.py`  : sensibilité, MAPL (DL/UL)
-- `src/propagation.py`  : COST231-Hata, corrections suburbain / rural, rayon de cellule
+- `src/propagation.py`  : Okumura-Hata (150 à 1500 MHz), COST231-Hata (1500 à 2000 MHz, extrapolé jusqu'à 2700), corrections suburbain / rural, rayon de cellule
 - `src/coverage.py`     : surface d'un site, N_couv
 - `src/capacity.py`     : débits, utilisateurs par cellule, N_cap
 - `src/mcs.py`          : table SINR / modulation / efficacité spectrale
@@ -58,7 +58,7 @@ ils sont recalculés à l'ouverture. Un fichier d'une version plus récente est 
 ## Hypothèses et limites
 
 Les valeurs radio par défaut (puissances, marges, efficacité spectrale, trafic par abonné) sont des hypothèses de travail
-à remplacer par celles du cours. Les corrections suburbain et rural sont celles d'Okumura-Hata appliquées à COST231.
+à remplacer par celles du cours. Les corrections suburbain et rural sont celles d'Okumura-Hata, appliquées aussi à COST231. Sous 1500 MHz, le terme CM (grande ville) n'existe pas dans Okumura-Hata : il est ignoré.
 La position des sites est indicative (réseau hexagonal) : l'outil se place en amont d'une planification radio détaillée.
 Les sites d'un projet sont la somme des sites de chaque zone : le total peut dépasser de quelques sites un calcul unique
 sur la surface totale, car chaque zone arrondit vers le haut.

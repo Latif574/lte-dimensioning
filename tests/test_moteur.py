@@ -52,7 +52,9 @@ def test_penetration_10db():
 
 def test_bornes():
     with pytest.raises(ValueError):
-        propagation.rayon(123, 900, 30, 1.5, 3)
+        propagation.rayon(123, 100, 30, 1.5, 3)
+    with pytest.raises(ValueError):
+        propagation.rayon(123, 3000, 30, 1.5, 3)
     with pytest.raises(ValueError):
         propagation.rayon(123, 1800, -5, 1.5, 3)
 

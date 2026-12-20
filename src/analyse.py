@@ -12,7 +12,7 @@ PENETRATIONS = (0, 5, 10, 15, 20, 25)
 
 
 def rayon_vs_mapl(params, mapl_min=110.0, mapl_max=140.0, pas=0.5):
-    """Rayon de cellule (km) selon le MAPL (COST231-Hata)."""
+    """Rayon de cellule (km) selon le MAPL (modèle de Hata adapté à la fréquence)."""
     p = {**PARAMS_DEFAUT, **params}
     n = int(round((mapl_max - mapl_min) / pas))
     x = [mapl_min + i * pas for i in range(n + 1)]
@@ -65,6 +65,18 @@ def sites_vs_abonnes(params, max_abonnes=None, points=40):
     }
 
 
+def bandes(params):
+    """Sites selon la bande de fréquence (700 à 2600 MHz) pour les autres paramètres inchangés ; la fréquence courante est ajoutée si besoin."""
+    p = {**PARAMS_DEFAUT, **params}
+    freqs = sorted({f for f, _ in propagation.BANDES_LTE} | {p["f_mhz"]})
+    lignes = []
+    for f in freqs:
+        r = dimensionner(**{**p, "f_mhz": f})
+        lignes.append({"f_mhz": f, "rayon_km": r["rayon_km"], "n_couv": r["n_couv"], "n_cap": r["n_cap"], "n_final": r["n_final"], "modele": r["modele"],
+                       "bande": dict(propagation.BANDES_LTE).get(f)})
+    return {"bandes": lignes, "actuelle": p["f_mhz"]}
+
+
 def tous_les_graphiques(params, autres_marges_db):
     """Les trois graphiques d'analyse pour un jeu de paramètres."""
     p = {**PARAMS_DEFAUT, **params}
@@ -74,4 +86,5 @@ def tous_les_graphiques(params, autres_marges_db):
         "penetration": {**sites_vs_penetration(p, autres_marges_db),
                         "actuelle": p["marges_db"] - autres_marges_db},
         "abonnes": {**sites_vs_abonnes(p), "actuel": p["n_abonnes"]},
+        "bandes": bandes(p),
     }

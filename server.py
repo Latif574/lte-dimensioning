@@ -19,7 +19,7 @@ ENTIERS = {"n_secteurs", "ul_prb", "n_abonnes", "type_zone", "efficacite_auto", 
 PRB_PAR_BANDE = {1.4: 6, 3: 15, 5: 25, 10: 50, 15: 75, 20: 100}
 
 
-VERSION = "2026-12-20g : abonnés à saisir, import de fichier expliqué, Excel lisible"
+VERSION = "2026-12-20h : bandes de fréquences 700 à 2600 MHz (Okumura-Hata)"
 SURFACE_MAX_MODELE_KM2 = 5000
 
 
@@ -67,6 +67,12 @@ def avertissements(p):
         seuil = f"{SURFACE_MAX_MODELE_KM2:,}".replace(",", " ")
         msgs.append(f"Zone très étendue (plus de {seuil} km²) : "
                     "un modèle urbain unique n'est plus réaliste, découpez la zone.")
+    f = p["f_mhz"]
+    if f > 2000:
+        msgs.append(f"Fréquence de {f:g} MHz : au-dessus de 2000 MHz, le COST231-Hata est extrapolé (hors de son domaine de validité) ; "
+                    "le rayon est moins fiable.")
+    if not 30 <= p["hb_m"] <= 200:
+        msgs.append(f"Hauteur d'eNodeB de {p['hb_m']:g} m : le modèle de Hata est valable de 30 à 200 m.")
     return msgs
 
 

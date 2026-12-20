@@ -10,22 +10,30 @@ import server  # noqa: E402
 
 
 @pytest.fixture(scope="module")
-def page():
+def navigateur():
     serveur = ThreadingHTTPServer(("127.0.0.1", 0), server.Handler)
     threading.Thread(target=serveur.serve_forever, daemon=True).start()
     with sync_api.sync_playwright() as p:
         try:
-            navigateur = p.chromium.launch()
+            nav = p.chromium.launch()
         except Exception as erreur:  # noqa: BLE001
             pytest.skip(f"Chromium indisponible : {erreur}")
-        pg = navigateur.new_context(viewport={"width": 1500, "height": 900}, accept_downloads=True).new_page()
-        pg.erreurs = []
-        pg.on("pageerror", lambda e: pg.erreurs.append(str(e)))
-        pg.goto(f"http://127.0.0.1:{serveur.server_address[1]}/")
-        pg.wait_for_selector("#toolbar .tb-btn")
-        yield pg
-        navigateur.close()
+        nav.url = f"http://127.0.0.1:{serveur.server_address[1]}/"
+        yield nav
+        nav.close()
     serveur.shutdown()
+
+
+@pytest.fixture
+def page(navigateur):
+    """Une page neuve par test (contexte isolé : pas d'état partagé entre les tests)."""
+    pg = navigateur.new_context(viewport={"width": 1500, "height": 900}, accept_downloads=True).new_page()
+    pg.erreurs = []
+    pg.on("pageerror", lambda e: pg.erreurs.append(str(e)))
+    pg.goto(navigateur.url)
+    pg.wait_for_selector("#toolbar .tb-btn")
+    yield pg
+    pg.context.close()
 
 
 def menu(pg, nom, item):
@@ -84,10 +92,23 @@ def test_parcours_complet(page):
 
 def test_nouveau_projet_abonnes_a_saisir(page):
     pg = page
-    pg.reload()
-    pg.wait_for_selector("#toolbar .tb-btn")
     pg.locator("#menubar").get_by_text("Fichier", exact=True).click()
     pg.get_by_text("Nouveau projet", exact=True).first.click()
     assert pg.input_value("#np-abo") == ""
     pg.locator(".modale-fond button", has_text="Suivant").click()
     assert "abonnés" in pg.inner_text(".erreur-form")
+
+
+def test_choix_de_la_bande_800_mhz(page):
+    pg = page
+    menu(pg, "Fichier", "Exemple du cours")
+    pg.wait_for_function("document.querySelector('#st-total').textContent.includes('201 sites')")
+    pg.locator('.tb-btn[title="Paramètres radio du projet"]').click()
+    pg.locator(".modale [role=tab], .modale .onglets-barre button").filter(has_text="Radio").first.click()
+    assert pg.input_value("#f-f_mhz") == "1800"
+    pg.select_option("#f-f_mhz", "800")
+    pg.locator(".modale-fond button", has_text="OK").click()
+    pg.keyboard.press("F5")
+    pg.wait_for_function("document.querySelector('#st-total').textContent.includes('99 sites')")   # couverture 32, capacité 99
+    pg.keyboard.press("Control+z")
+    pg.wait_for_function("document.querySelector('#st-total').textContent.includes('201 sites')")

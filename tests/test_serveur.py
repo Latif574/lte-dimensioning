@@ -35,5 +35,7 @@ def test_infini_refuse():
 
 
 def test_frequence_hors_plage():
-    with pytest.raises(ValueError, match="1500"):
-        calculer({"f_mhz": 900})
+    with pytest.raises(ValueError, match="150"):
+        calculer({"f_mhz": 100})
+    with pytest.raises(ValueError, match="2700"):
+        calculer({"f_mhz": 3000})

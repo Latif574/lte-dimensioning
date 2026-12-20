@@ -12,7 +12,7 @@ from src.rapport import LABELS, _importer, fr
 
 ZONE_SEULEMENT = {"zone_km2", "n_abonnes", "marges_db", "cm_db", "type_zone"}
 BLEU, BLEU_CLAIR, ORANGE, VERT, ROUGE, GRIS = "#1F4E79", "#EAF1F8", "#F59E0B", "#10B981", "#EF4444", "#64748B"
-TYPES_ZONE = {0: "urbain (COST231-Hata, correction CM)", 1: "suburbain (COST231-Hata corrigé)", 2: "rural en zone dégagée (COST231-Hata corrigé)"}
+TYPES_ZONE = {0: "urbain", 1: "suburbain (correction de Hata)", 2: "rural, zone dégagée (correction de Hata)"}
 
 
 def _nom_zone(zones, zid):
@@ -42,10 +42,12 @@ def texte_resume(nom, calcul, zones):
     t = calcul["total"]
     ok = [z for z in calcul["zones"] if z["ok"]]
     p0 = ok[0]["res"]["params"] if ok else {}
+    freqs = sorted({z["res"]["params"]["f_mhz"] for z in ok})
+    txt_bande = (f"bande des {fr(freqs[0], 0)} MHz" if len(freqs) == 1 else f"bandes des {', '.join(fr(f, 0) for f in freqs)} MHz") if freqs else "bande non définie"
     nb_cov = sum(1 for z in ok if z["res"]["limitant"] == "couverture")
     nb_cap = len(ok) - nb_cov
     paragraphes = [
-        f"Ce rapport présente le dimensionnement d'un réseau LTE (FDD, bande des {fr(p0.get('f_mhz', 0), 0)} MHz, canal de {fr(p0.get('bande_mhz', 0), 0)} MHz) "
+        f"Ce rapport présente le dimensionnement d'un réseau LTE (FDD, {txt_bande}, canal de {fr(p0.get('bande_mhz', 0), 0)} MHz) "
         f"pour le projet « {_e(nom)} ». L'étude porte sur {_pluriel(t['n_zones'], 'zone')} d'étude, soit {fr(t['surface_km2'], 1)} km² et {fr(t['n_abonnes'], 0)} abonnés.",
         f"Le dimensionnement conduit à <b>{fr(t['n_final'], 0)} sites</b> : {fr(t['n_couv'], 0)} sont imposés par la couverture et {fr(t['n_cap'], 0)} par la capacité "
         f"(pour chaque zone, le plus grand des deux est retenu). "
@@ -98,6 +100,20 @@ def recommandations(calcul, zones):
     if couverture:
         liste.append(f"<b>Zones contraintes par la portée radio ({', '.join(nom(z) for z in couverture)})</b> : la capacité n'utilise qu'une partie des sites imposés par la couverture. "
                      "Relever la hauteur des antennes, le gain ou la puissance, ou réduire les marges (pénétration, shadowing), diminuerait nettement le nombre de sites.")
+    haute = [z for z in ok if z["res"]["limitant"] == "couverture" and z["res"]["params"]["f_mhz"] >= 1500]
+    if haute:
+        from src.dimensioning import dimensionner
+        gains = []
+        for z in haute:
+            try:
+                r8 = dimensionner(**{**z["res"]["params"], "f_mhz": 800})
+                gains.append(f"{nom(z)} : {fr(z['res']['n_final'], 0)} sites à {fr(z['res']['params']['f_mhz'], 0)} MHz contre {fr(r8['n_final'], 0)} à 800 MHz "
+                             f"(couverture {fr(r8['n_couv'], 0)}, capacité {fr(r8['n_cap'], 0)})")
+            except ValueError:
+                pass
+        if gains:
+            liste.append("<b>Bande plus basse</b> : une fréquence basse porte plus loin, donc moins de sites de couverture. " + " ; ".join(gains)
+                         + ". La capacité ne dépend pas de la fréquence : elle limite le gain. Il faut aussi que le spectre en 800 MHz soit disponible.")
     if capacite:
         liste.append(f"<b>Zones contraintes par la capacité ({', '.join(nom(z) for z in capacite)})</b> : une bande plus large, une meilleure efficacité spectrale "
                      "(MIMO, modulation) ou une baisse du trafic par abonné réduirait le besoin.")
@@ -317,7 +333,7 @@ def build_pdf_projet(nom_projet, zones_entree, calcul, hypotheses_morphologies=N
                       "il repose sur des formules et des modèles statistiques, pas sur une simulation du terrain."))
     histoire.append(H2("Ce que fait l'outil"))
     for t in ["Bilan de liaison descendant et montant, avec marges de shadowing, de pénétration et d'interférence.",
-              "Propagation par le modèle COST231-Hata, corrigé selon l'environnement (urbain, suburbain, rural).",
+              "Propagation par les modèles de Hata choisis selon la bande : Okumura-Hata sous 1 500 MHz, COST231-Hata de 1 500 à 2 000 MHz (extrapolé au-delà), corrigés selon l'environnement (urbain, suburbain, rural).",
               "Nombre de sites imposé par la couverture, puis par la capacité ; le plus grand des deux est retenu.",
               "Coûts d'investissement (CAPEX) et d'exploitation (OPEX), répartition des fréquences par motif de réutilisation."]:
         histoire.append(Paragraph(t, st["p"], bulletText="•"))
@@ -331,7 +347,7 @@ def build_pdf_projet(nom_projet, zones_entree, calcul, hypotheses_morphologies=N
     histoire.append(H1("3. Méthode de dimensionnement"))
     histoire.append(P("Le nombre de sites résulte d'une chaîne de calcul en cinq étapes, appliquée séparément à chaque zone puis additionnée."))
     etapes = [("1. Bilan de liaison", "On calcule l'affaiblissement maximal admissible (MAPL) dans chaque sens à partir des puissances, gains, pertes, de la sensibilité du récepteur et des marges. Le sens le plus faible limite la portée."),
-              ("2. Propagation", "Le modèle COST231-Hata relie l'affaiblissement à la distance. En l'inversant pour le MAPL retenu, on obtient le rayon de cellule."),
+              ("2. Propagation", "Un modèle de Hata relie l'affaiblissement à la distance : Okumura-Hata sous 1 500 MHz (700, 800, 900 MHz), COST231-Hata de 1 500 à 2 000 MHz (1 800 MHz), extrapolé au-delà (2 100, 2 600 MHz). En l'inversant pour le MAPL retenu, on obtient le rayon de cellule."),
               ("3. Couverture", "Un site tri-sectoriel couvre environ 1,95 R² : le nombre de sites de couverture est la surface de la zone divisée par cette surface, arrondie à l'entier supérieur."),
               ("4. Capacité", "Le débit d'une cellule est la bande passante multipliée par l'efficacité spectrale moyenne. Le nombre de sites de capacité est le trafic demandé en heure chargée divisé par le débit d'un site."),
               ("5. Résultat", "Le nombre de sites est le maximum entre la couverture et la capacité.")]
@@ -367,11 +383,11 @@ def build_pdf_projet(nom_projet, zones_entree, calcul, hypotheses_morphologies=N
                 detail = ", ".join(f"{_bas(LABELS.get(k, (k, ''))[0])} = {fr(z['res']['params'][k], 2 if not float(z['res']['params'][k]).is_integer() else 0)} {LABELS.get(k, ('', ''))[1]}".strip() for k in cles if k in z["res"]["params"])
                 histoire.append(Paragraph(f"<b>{_e(_nom_zone(zones_entree, z['id']))}</b> : {_e(detail)}.", st["p"], bulletText="•"))
         histoire.append(H2("Morphologies des zones"))
-        lignes = [["Zone", "Morphologie", "Modèle de propagation", "Marges totales (dB)"]]
+        lignes = [["Zone", "Morphologie", "Fréquence et modèle de propagation", "Marges totales (dB)"]]
         for z in ok:
             ze = next((x for x in zones_entree if str(x.get("id")) == z["id"]), {})
             lignes.append([_nom_zone(zones_entree, z["id"]), morph.get(ze.get("morphologie"), {}).get("libelle", ze.get("morphologie", "")),
-                           TYPES_ZONE.get(z["res"]["params"]["type_zone"], ""), fr(z["res"]["params"]["marges_db"], 0)])
+                           f"{fr(z['res']['params']['f_mhz'], 0)} MHz : {z['res'].get('modele', 'COST231-Hata')}, {TYPES_ZONE.get(z['res']['params']['type_zone'], '')}", fr(z["res"]["params"]["marges_db"], 0)])
         histoire.append(tableau(lignes, [3.6, 3.2, 8, 2.6], num=(3,)))
     histoire.append(CondPageBreak(11 * cm))
 
@@ -450,6 +466,12 @@ def build_pdf_projet(nom_projet, zones_entree, calcul, hypotheses_morphologies=N
                                     [BLEU, ORANGE, "#111827"], [("Couverture", BLEU), ("Capacité", ORANGE), ("Résultat", "#111827")], xlabel="Abonnés", ylabel="sites",
                                     points=[(ab["actuel"], zs["res"]["n_final"])], fmt_x="%d"))
             histoire.append(P(f"Figure 4 : la couverture domine tant que les abonnés sont peu nombreux ; au-delà d'environ {fr(ab['seuil'], 0)} abonnés, c'est la capacité qui impose le nombre de sites.", "leg"))
+            bd = g["bandes"]["bandes"]
+            act = g["bandes"]["actuelle"]
+            histoire.append(barres("Sites selon la bande de fréquence (MHz)", [str(b["f_mhz"]) for b in bd], [[b["n_couv"] for b in bd]], [BLEU],
+                                   couleurs_barres=[BLEU if b["f_mhz"] == act else "#9DB8D6" for b in bd], hauteur=5.6))
+            histoire.append(P(f"Figure 5 : à paramètres égaux, une bande basse porte plus loin et demande moins de sites de couverture "
+                              f"({fr(bd[0]['n_couv'], 0)} à {bd[0]['f_mhz']} MHz contre {fr(bd[-1]['n_couv'], 0)} à {bd[-1]['f_mhz']} MHz) ; la barre foncée est la bande de la zone.", "leg"))
         except (ValueError, OverflowError, ZeroDivisionError) as erreur:
             histoire.append(P(f"L'analyse de sensibilité n'a pas pu être calculée : {_e(erreur)}"))
     histoire.append(PageBreak())
@@ -470,7 +492,7 @@ def build_pdf_projet(nom_projet, zones_entree, calcul, hypotheses_morphologies=N
         capex = [((lambda s: s[:1].upper() + s[1:])(l["poste"].replace("CAPEX : ", "")), l["total_k"]) for l in c["lignes"] if l["poste"].startswith("CAPEX") and l["total_k"] > 0]
         if capex:
             histoire.append(camembert("Répartition du CAPEX", [a for a, _ in capex], [b for _, b in capex]))
-            histoire.append(P("Figure 5 : part de chaque poste dans l'investissement initial.", "leg"))
+            histoire.append(P("Figure 6 : part de chaque poste dans l'investissement initial.", "leg"))
         histoire.append(P(f"Rapporté au réseau, le coût total revient à {_m(c['cout_par_site_k'])} par site et à environ {fr(c['cout_par_abonne_eur'], 0)} € par abonné. "
                           "Les prix unitaires sont des hypothèses de travail : ils sont modifiables dans l'outil et à remplacer par des valeurs de référence."))
         if len(c["zones"]) > 1:
@@ -496,7 +518,7 @@ def build_pdf_projet(nom_projet, zones_entree, calcul, hypotheses_morphologies=N
         histoire.append(Spacer(1, 8))
         histoire.append(barres("Spectre requis selon le motif de réutilisation (MHz)", ["K = %d" % o["motif"] for o in f["options"]], [[o["bande_requise_mhz"] for o in f["options"]]], [BLEU],
                                couleurs_barres=[(VERT if o["faisable"] else ROUGE) for o in f["options"]], ligne=f["bande_totale_mhz"], hauteur=5.8, fmt_y="%g"))
-        histoire.append(P(f"Figure 6 : la ligne en pointillés marque les {fr(f['bande_totale_mhz'], 1)} MHz disponibles ; les barres rouges les dépassent.", "leg"))
+        histoire.append(P(f"Figure 7 : la ligne en pointillés marque les {fr(f['bande_totale_mhz'], 1)} MHz disponibles ; les barres rouges les dépassent.", "leg"))
         histoire.append(P(f"Pour le motif choisi (K = {f['motif']}), le spectre requis est de {fr(f['bande_requise_mhz'], 1)} MHz, soit "
                           f"{'une marge de ' + fr(f['marge_spectre_mhz'], 1) + ' MHz' if f['faisable'] else 'un déficit de ' + fr(-f['marge_spectre_mhz'], 1) + ' MHz'} par rapport au spectre disponible. "
                           "En LTE, le motif 1 est courant : l'interférence est alors gérée par la planification fine, hors du périmètre de cet outil."))
@@ -513,7 +535,9 @@ def build_pdf_projet(nom_projet, zones_entree, calcul, hypotheses_morphologies=N
     histoire.append(H1("Annexe A : formules utilisées"))
     for titre, formules in [
         ("Bilan de liaison", ["Sensibilité (dBm) = -174 + 10 log10(B) + NF + SINR requis", "MAPL (dB) = P + G(émission) - pertes + gain de diversité - sensibilité - marges", "MAPL retenu = min(MAPL descendant, MAPL montant)"]),
-        ("Propagation (COST231-Hata, 1500 à 2000 MHz)", ["L = 46,3 + 33,9 log10(f) - 13,82 log10(hb) - a(hm) + [44,9 - 6,55 log10(hb)] log10(d) + CM",
+        ("Propagation (Okumura-Hata, 150 à 1500 MHz)", ["L = 69,55 + 26,16 log10(f) - 13,82 log10(hb) - a(hm) + [44,9 - 6,55 log10(hb)] log10(d)",
+                                                         "Pas de terme CM ; corrections suburbain et rural identiques à celles du COST231-Hata"]),
+        ("Propagation (COST231-Hata, 1500 à 2000 MHz ; extrapolé jusqu'à 2700 MHz)", ["L = 46,3 + 33,9 log10(f) - 13,82 log10(hb) - a(hm) + [44,9 - 6,55 log10(hb)] log10(d) + CM",
                                                          "a(hm) = (1,1 log10 f - 0,7) hm - (1,56 log10 f - 0,8)", "d = 10^((MAPL - K) / B)   avec B = 44,9 - 6,55 log10(hb)"]),
         ("Couverture et capacité", ["Surface d'un site = 2,6 / 1,73 / 1,95 x R² pour 1, 2 ou 3 secteurs", "Sites de couverture = plafond(surface de la zone / surface d'un site)",
                                     "Débit d'une cellule = bande x efficacité spectrale ; débit d'un site = secteurs x débit de cellule", "Sites de capacité = plafond(trafic demandé / débit d'un site)",

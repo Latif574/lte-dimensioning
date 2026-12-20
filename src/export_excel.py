@@ -147,12 +147,12 @@ def build_xlsx(nom_projet, zones_entree, calcul, morphologies=None):
 
     # ------------------------------------------------------------------ Bilan de liaison
     ws_b = nouvelle("Bilan de liaison")
-    titre(ws_b, "Bilan de liaison par zone", "Le MAPL retenu est le plus petit des deux sens ; le rayon s'en déduit par inversion de COST231-Hata.")
-    entete(ws_b, 4, ["Zone", "Sensibilité DL (dBm)", "Sensibilité UL (dBm)", "SINR DL (dB)", "SINR UL (dB)", "MAPL DL (dB)", "MAPL UL (dB)", "MAPL retenu (dB)", "Sens limitant", "K", "B", "Rayon (km)", "Surface d'un site (km²)"], {1: 26, 9: 14})
+    titre(ws_b, "Bilan de liaison par zone", "Le MAPL retenu est le plus petit des deux sens ; le rayon s'en déduit par inversion du modèle de Hata (Okumura-Hata sous 1500 MHz, COST231-Hata au-dessus).")
+    entete(ws_b, 4, ["Zone", "Sensibilité DL (dBm)", "Sensibilité UL (dBm)", "SINR DL (dB)", "SINR UL (dB)", "MAPL DL (dB)", "MAPL UL (dB)", "MAPL retenu (dB)", "Sens limitant", "K", "B", "Rayon (km)", "Surface d'un site (km²)", "Fréquence (MHz)", "Modèle de propagation"], {1: 26, 9: 14, 14: 24})
     for i, z in enumerate(ok, start=5):
         r = z["res"]
         corps(ws_b, i, [_nom_zone(zones_entree, z["id"]), round(r["sensibilite_dl"], 2), round(r["sensibilite_ul"], 2), r["sinr_dl_utilise"], r["sinr_ul_utilise"], round(r["mapl_dl"], 2), round(r["mapl_ul"], 2),
-                        f"=MIN(F{i}:G{i})", f'=IF(G{i}<=F{i},"montant","descendant")', round(r["k"], 3), round(r["b"], 3), round(r["rayon_km"], 4), round(r["surface_site_km2"], 4)],
+                        f"=MIN(F{i}:G{i})", f'=IF(G{i}<=F{i},"montant","descendant")', round(r["k"], 3), round(r["b"], 3), round(r["rayon_km"], 4), round(r["surface_site_km2"], 4), r["params"]["f_mhz"], r.get("modele", "COST231-Hata")],
               {2: FMT_1, 3: FMT_1, 4: FMT_1, 5: FMT_1, 6: FMT_1, 7: FMT_1, 8: FMT_1, 10: FMT_2, 11: FMT_2, 12: FMT_3, 13: FMT_3})
     ws_b.freeze_panes = "B5"
 

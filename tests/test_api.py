@@ -16,7 +16,7 @@ def test_pas_d_avertissement_par_defaut():
 
 def test_graphiques_serveur():
     g = graphiques({"autres_marges_db": 11})
-    assert set(g) == {"rayon_mapl", "penetration", "abonnes"}
+    assert set(g) == {"rayon_mapl", "penetration", "abonnes", "bandes"}
 
 
 def test_graphiques_parametres_invalides():

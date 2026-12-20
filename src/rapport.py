@@ -43,10 +43,10 @@ LABELS = {
 
 HYPOTHESES = [
     "Les valeurs radio (puissances, marges, efficacité spectrale, trafic par abonné) sont des hypothèses de travail, à remplacer par celles du cours.",
-    "Propagation : modèle COST231-Hata, valable de 1500 à 2000 MHz ; une seule marge de pénétration pour toute la zone.",
+    "Propagation : Okumura-Hata sous 1500 MHz, COST231-Hata de 1500 à 2000 MHz (extrapolé au-delà) ; une seule marge de pénétration pour toute la zone.",
     "Surface d'un site : coefficient hexagonal (2,6 / 1,73 / 1,95 x R2 pour 1, 2 ou 3 secteurs).",
     "Capacité : débit moyen par abonné et efficacité spectrale uniques ; trafic supposé réparti uniformément ; le nombre de sites de capacité est le maximum des sens descendant et montant.",
-    "Hors zone urbaine, les corrections d'Okumura-Hata (suburbain, rural) sont appliquées au modèle COST231 : c'est une approximation courante en cours, pas une validation du modèle.",
+    "Hors zone urbaine, les corrections d'Okumura-Hata (suburbain, rural) sont aussi appliquées au COST231-Hata : c'est une approximation courante en cours, pas une validation du modèle.",
     "La table SINR - modulation - efficacité est celle de l'énoncé ; au bord de cellule, le SINR requis est le plus petit SINR de la table qui permet le débit cible.",
     "La carte est indicative : les sites sont placés sur un réseau hexagonal ; ce n'est pas une planification radio.",
 ]

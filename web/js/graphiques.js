@@ -67,7 +67,7 @@ export function fabriquerGraphiques({ g, zone, projet }, c = { texte: '#1f2937',
     o1.plugins.tooltip.callbacks = { title: (it) => `MAPL ${fr(it[0].parsed.x, 1)} dB`, label: (it) => ` ${it.dataset.label} : ${fr(it.parsed.y, 3)} km` };
     const rayonActuel = zone && zone.resultat ? zone.resultat.rayon_km : null;
     liste.push({
-      id: 'rayon', titre: tr('Rayon de cellule selon le MAPL'), aide: tr('Plus le bilan de liaison admet d\'affaiblissement, plus la cellule est grande (COST231-Hata). Le trait marque le MAPL de la zone.'),
+      id: 'rayon', titre: tr('Rayon de cellule selon le MAPL'), aide: tr('Plus le bilan de liaison admet d\'affaiblissement, plus la cellule est grande (modèle de Hata). Le trait marque le MAPL de la zone.'),
       config: { type: 'line', plugins: [pluginLignes], options: o1, data: { datasets: [
         { label: tr('Rayon'), data: pts(g.rayon_mapl.x, g.rayon_mapl.y), borderColor: PALETTE.bleu, backgroundColor: alpha(PALETTE.bleu, 0.14), fill: true, tension: 0.35, pointRadius: 0, pointHoverRadius: 6, borderWidth: 2.5 },
         ...(rayonActuel ? [{ label: tr('Zone') + ' ' + nomZone, data: [{ x: g.rayon_mapl.mapl, y: rayonActuel }], showLine: false, pointRadius: 8, pointHoverRadius: 10, backgroundColor: PALETTE.orange, borderColor: '#fff', borderWidth: 2 }] : []),
@@ -95,6 +95,22 @@ export function fabriquerGraphiques({ g, zone, projet }, c = { texte: '#1f2937',
       config: { type: 'line', plugins: [pluginLignes], options: o3, data: { datasets: [
         ligne(tr('Couverture'), PALETTE.bleu, g.abonnes.couverture), ligne(tr('Capacité'), PALETTE.orange, g.abonnes.capacite),
         ligne(tr('Résultat = max'), c.texte, g.abonnes.final, { borderDash: [7, 5], borderWidth: 2 })] } },
+    });
+  }
+
+  if (g && g.bandes) {
+    const bd = g.bandes.bandes, act = g.bandes.actuelle;
+    const o7 = base(c, { xTitre: tr('Bande de fréquence (MHz)'), yTitre: tr('Sites'), lineaire: false });
+    o7.plugins.tooltip.callbacks = {
+      title: (it) => `${bd[it[0].dataIndex].f_mhz} MHz${bd[it[0].dataIndex].bande ? ' · ' + tr('bande') + ' ' + bd[it[0].dataIndex].bande : ''}`,
+      label: (it) => ` ${it.dataset.label} : ${entier(it.parsed.y)} ${tr('sites')}`,
+      afterBody: (items) => { const b = bd[items[0].dataIndex]; return `${tr('Rayon')} : ${fr(b.rayon_km, 2)} km · ${b.modele}`; },
+    };
+    liste.push({
+      id: 'bandes', titre: tr('Sites selon la bande de fréquence'), aide: tr('Pour la même zone et les mêmes paramètres, seule la fréquence change : une bande basse porte plus loin et demande moins de sites de couverture. La barre foncée est la bande de la zone.'),
+      config: { type: 'bar', plugins: [pluginLignes], options: o7, data: { labels: bd.map((b) => String(b.f_mhz)), datasets: [
+        { label: tr('Couverture'), data: bd.map((b) => b.n_couv), borderRadius: 8, maxBarThickness: 64, backgroundColor: bd.map((b) => (b.f_mhz === act ? PALETTE.bleu : alpha(PALETTE.bleu, 0.35))) },
+        { type: 'line', label: tr('Capacité'), data: bd.map((b) => b.n_cap), borderColor: PALETTE.orange, backgroundColor: PALETTE.orange, borderDash: [7, 5], borderWidth: 2.5, pointRadius: 4, fill: false }] } },
     });
   }
 
