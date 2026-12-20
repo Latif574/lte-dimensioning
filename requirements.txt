@@ -1,3 +1,4 @@
 pytest
 reportlab
 openpyxl
+pypdf
