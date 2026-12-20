@@ -3,6 +3,11 @@
 Chaque version est affichée en bas à droite de l'application (`v2026-12-19f`), dans Aide > Diagnostic et nouveautés, et dans le terminal au lancement
 de `python server.py` (avec le dossier d'où le serveur tourne).
 
+## 2026-12-20g
+- **Abonnés à saisir** par l'ingénieur (plus de valeur pré-remplie) à la création d'un projet et d'une zone ; un message explique que ce nombre s'applique à chaque zone créée.
+- **Import de fichier** : messages explicites (fichier vide, aucun polygone, format non reconnu) et texte d'aide : le fichier ne donne que les contours.
+- **Excel** : camembert du CAPEX lisible (pourcentages dans les parts, noms dans la légende).
+
 ## 2026-12-19f
 - Aide > **Diagnostic et nouveautés** : version, dossier du serveur, adresse, Python, reportlab, openpyxl, Leaflet, Chart.js, nombre d'actions annulables.
 - Version visible dans la barre d'état. Configuration de débogage VS Code (`.vscode/launch.json`) et visite guidée (`tests/visite_guidee.py`).

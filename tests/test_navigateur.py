@@ -80,3 +80,14 @@ def test_parcours_complet(page):
     assert telechargement.value.suggested_filename.endswith(".xlsx")
 
     assert pg.erreurs == []
+
+
+def test_nouveau_projet_abonnes_a_saisir(page):
+    pg = page
+    pg.reload()
+    pg.wait_for_selector("#toolbar .tb-btn")
+    pg.locator("#menubar").get_by_text("Fichier", exact=True).click()
+    pg.get_by_text("Nouveau projet", exact=True).first.click()
+    assert pg.input_value("#np-abo") == ""
+    pg.locator(".modale-fond button", has_text="Suivant").click()
+    assert "abonnés" in pg.inner_text(".erreur-form")

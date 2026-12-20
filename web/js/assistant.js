@@ -21,7 +21,7 @@ export function dialogueNouveauProjet(config) {
   const znom = h('input', { type: 'text', id: 'np-znom', value: 'Zone 1', maxlength: '80' });
   const morph = h('select', { id: 'np-morph' }, ...Object.entries(config.morphologies).map(([k, m]) => h('option', { value: k }, m.libelle)));
   morph.value = config.zone.morphologie;
-  const abonnes = h('input', { type: 'number', id: 'np-abo', value: config.zone.n_abonnes, min: '1', step: '1' });
+  const abonnes = h('input', { type: 'number', id: 'np-abo', value: '', placeholder: 'Ex. 50000', min: '1', step: '1' });
   const ligne = (lib, ctrl) => h('label', { class: 'form-ligne' }, h('span', { class: 'form-lib' }, lib), h('span', { class: 'form-ctrl' }, ctrl));
 
   let mode = 'lieu';
@@ -74,6 +74,7 @@ export function dialogueNouveauProjet(config) {
   const blocZone = h('div', null,
     h('h4', null, 'Première zone d\'étude'),
     h('div', { class: 'formulaire' }, ligne('Nom de la zone', znom), ligne('Morphologie', morph), ligne('Abonnés', abonnes)),
+    h('p', { class: 'discret' }, 'À renseigner par l\'ingénieur. Ce nombre est appliqué à chaque zone créée ; il se modifie ensuite zone par zone.'),
     h('h4', null, 'Comment définir la zone ?'),
     h('div', { class: 'modes-liste', role: 'radiogroup' }, ...principales.map((o) => o.el), details));
   const aideDessin = h('p', { class: 'discret' }, 'Vous pourrez aussi dessiner la zone sur la carte, avec les outils polygone et rectangle.');
@@ -82,7 +83,7 @@ export function dialogueNouveauProjet(config) {
     const ok = fenetre1 && $('[data-role=ok]', fenetre1.element);
     if (ok) ok.textContent = sansZone.checked ? 'Créer le projet' : 'Suivant';
   });
-  const formZone = () => ({ nom: znom.value.trim(), morphologie: morph.value, n_abonnes: Number(abonnes.value) || config.zone.n_abonnes });
+  const formZone = () => ({ nom: znom.value.trim(), morphologie: morph.value, n_abonnes: Number(abonnes.value) });
 
   const etape1 = () => new Promise((resolve) => {
     const erreur = h('div', { class: 'erreur-form', role: 'alert' });
@@ -98,6 +99,7 @@ export function dialogueNouveauProjet(config) {
           if (!nom.value.trim()) throw new Error('Le nom du projet est obligatoire.');
           if (!sansZone.checked) {
             const a = Number(abonnes.value);
+            if (abonnes.value.trim() === '') throw new Error('Saisissez le nombre d\'abonnés de la zone.');
             if (!(Number.isInteger(a) && a >= 1)) throw new Error('Le nombre d\'abonnés doit être un entier positif.');
             if (!znom.value.trim()) throw new Error('Le nom de la zone est obligatoire.');
           }

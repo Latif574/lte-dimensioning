@@ -80,6 +80,8 @@ assert.equal(z.zones.length, 1); assert.equal(z.zones[0].nom, 'Plateau'); proche
 assert.equal(G.zonesDepuisTexte(JSON.stringify(poly)).zones.length, 1);
 assert.equal(G.zonesDepuisTexte('\uFEFF' + kml).zones.length, 1);
 rejette(() => G.zonesDepuisTexte('bonjour'), /Format non reconnu/);
+rejette(() => G.zonesDepuisTexte('  \n'), /vide/);
+assert.equal(G.zonesDepuisTexte('{"type":"FeatureCollection","features":[]}').zones.length, 0);   // fichier valide mais sans contour
 rejette(() => G.zonesDepuisTexte('{pas du json'), /JSON invalide/);
 
 console.log('geometrie.js : tests OK');

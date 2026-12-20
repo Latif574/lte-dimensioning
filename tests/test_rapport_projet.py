@@ -79,3 +79,13 @@ def test_excel_formules_coherentes_avec_le_moteur():
 def test_projet_sans_zone_valide():
     with pytest.raises(ValueError):
         rapport_projet_pdf({"nom": "x", "zones": []})
+
+
+def test_excel_camembert_lisible():
+    openpyxl = pytest.importorskip("openpyxl")
+    wb = openpyxl.load_workbook(io.BytesIO(export_projet_excel(DONNEES)))
+    # openpyxl ne relit pas les graphiques : on contrôle le XML produit
+    import zipfile
+    z = zipfile.ZipFile(io.BytesIO(export_projet_excel(DONNEES)))
+    xml = next(z.read(n).decode() for n in z.namelist() if "charts/chart" in n and "pieChart" in z.read(n).decode())
+    assert '<showPercent val="1"/>' in xml and '<showVal val="0"/>' in xml and '<showCatName val="0"/>' in xml and '<showSerName val="0"/>' in xml

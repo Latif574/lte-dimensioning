@@ -198,12 +198,16 @@ def build_xlsx(nom_projet, zones_entree, calcul, morphologies=None):
         corps(ws_k, 17, ["Coût total par site (k€)", None, None, f"=D16/{sites}"], {4: FMT_1})
         corps(ws_k, 18, ["Coût total par abonné (€)", None, None, f"=D16*1000/{total['n_abonnes']}"], {4: FMT_ENTIER})
         graphe = PieChart()
-        graphe.title, graphe.height, graphe.width = "Répartition du CAPEX", 8.5, 14
+        graphe.title, graphe.height, graphe.width = "Répartition du CAPEX", 9.5, 15
         graphe.add_data(Reference(ws_k, min_col=4, min_row=r0, max_row=fin_capex))
         graphe.set_categories(Reference(ws_k, min_col=1, min_row=r0, max_row=fin_capex))
-        graphe.dataLabels = DataLabelList()
+        graphe.dataLabels = DataLabelList()                 # uniquement le pourcentage dans la part ; les noms sont dans la légende
         graphe.dataLabels.showPercent = True
+        for drapeau in ("showVal", "showCatName", "showSerName", "showLegendKey", "showLeaderLines"):
+            setattr(graphe.dataLabels, drapeau, False)
+        graphe.legend.position = "b"
         ws_k.add_chart(graphe, "F4")
+        ws_k.column_dimensions["E"].width = 3
         if len(couts["zones"]) > 1:
             ws_k.cell(row=21, column=1, value="Par zone").font = Font(bold=True, color=BLEU)
             entete(ws_k, 22, ["Zone", "Sites", "CAPEX (k€)", "OPEX annuel (k€)"])

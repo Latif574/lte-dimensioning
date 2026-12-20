@@ -235,6 +235,7 @@ export function zonesDepuisKML(texte) {
 
 export function zonesDepuisTexte(texte) {
   const t = String(texte).replace(/^\uFEFF/, '').trim();
+  if (!t) throw new Error('Le fichier est vide.');
   if (t.startsWith('{') || t.startsWith('[')) {
     let obj;
     try { obj = JSON.parse(t); } catch { throw new Error('Fichier illisible : JSON invalide.'); }
@@ -305,7 +306,7 @@ function paneFichier(majApercu) {
     try {
       if (f.size > 5 * 1024 * 1024) throw new Error('Fichier trop volumineux (maximum 5 Mo).');
       const r = zonesDepuisTexte(await f.text());
-      if (!r.zones.length) throw new Error('Aucun polygone exploitable dans ce fichier.');
+      if (!r.zones.length) throw new Error('Aucun contour exploitable dans ce fichier : il doit contenir au moins un polygone (GeoJSON : Polygon ou MultiPolygon ; KML : Polygon). Les points et les lignes sont ignorés.');
       charge = r;
       const noms = r.zones.slice(0, 4).map((z, i) => z.nom || `Zone ${i + 1}`).join(', ');
       const s = resume(r.bilan);
@@ -313,7 +314,7 @@ function paneFichier(majApercu) {
     } catch (e) { etat.className = 'geo-etat erreur'; etat.textContent = e.message; }
     majApercu();
   });
-  const noeud = pane(h('p', { class: 'discret' }, 'Fichier GeoJSON ou KML : chaque polygone devient une zone d\'étude (jusqu\'à 50). Les trous éventuels sont ignorés.'), entree, etat);
+  const noeud = pane(h('p', { class: 'discret' }, 'Fichier GeoJSON ou KML contenant les contours : chaque polygone devient une zone d\'étude (jusqu\'à 50). Le fichier ne donne que la forme et la surface ; le nombre d\'abonnés est celui saisi plus haut. Les trous éventuels sont ignorés.'), entree, etat);
   return { noeud, lire: () => { if (!charge) throw new Error('Choisissez un fichier GeoJSON ou KML valide.'); return { zones: charge.zones, info: resume(charge.bilan) }; } };
 }
 

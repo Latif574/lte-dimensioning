@@ -98,7 +98,7 @@ export function dialogueZone(zone, config, { nouvelle = false, hypotheses = null
     const surface = h('input', { type: 'number', id: 'z-surface', value: zone.surface_km2, min: '0.001', step: 'any' });
     const aireContour = zone.polygone && window.Geo ? Math.round(window.Geo.aireKm2(zone.polygone) * 1000) / 1000 : null;
     const revenirContour = aireContour ? h('button', { class: 'lien petit', type: 'button', onclick: () => { surface.value = String(aireContour); } }, 'Revenir à la surface du contour') : null;
-    const abonnes = h('input', { type: 'number', id: 'z-abonnes', value: zone.n_abonnes, min: '1', step: '1' });
+    const abonnes = h('input', { type: 'number', id: 'z-abonnes', value: nouvelle ? '' : zone.n_abonnes, placeholder: nouvelle ? 'Ex. 50000' : '', min: '1', step: '1' });
     const pen = h('input', { type: 'number', id: 'z-pen', value: zone.penetration_db, min: '0', max: '60', step: '1' });
     const notes = h('textarea', { id: 'z-notes', rows: '3', maxlength: '2000' }, zone.notes || '');
     const aidePen = h('span', { class: 'discret' });
@@ -164,6 +164,7 @@ export function dialogueZone(zone, config, { nouvelle = false, hypotheses = null
       boutons: [{ label: 'Annuler', valeur: false }, { label: 'OK', primaire: true, action: () => {
         const n = nom.value.trim(), s = parseFloat(surface.value), a = parseFloat(abonnes.value), p = parseFloat(pen.value);
         const msg = !n ? 'Le nom est obligatoire.' : !(s > 0) ? 'La surface doit être strictement positive.'
+          : abonnes.value.trim() === '' ? 'Saisissez le nombre d\'abonnés de la zone.'
           : !(Number.isInteger(a) && a >= 1) ? 'Le nombre d\'abonnés doit être un entier positif.'
           : !(p >= 0 && p <= 60) ? 'La marge de pénétration doit être comprise entre 0 et 60 dB.' : '';
         if (msg) { onglets.choisir('general'); erreur.textContent = msg; return false; }
@@ -290,6 +291,8 @@ export function aideRaccourcis() {
 
 /* Nouveautés, du plus récent au plus ancien : permet de vérifier d'un coup d'œil qu'on exécute bien la bonne version. */
 const NOUVEAUTES = [
+  ['Abonnés à saisir', 'Le nombre d\'abonnés n\'est plus pré-rempli (nouveau projet et nouvelle zone) ; l\'import de fichier explique ce que contient le fichier.'],
+  ['Excel : feuille Coûts lisible', 'Camembert du CAPEX avec pourcentages dans les parts et noms dans la légende.'],
   ['Annuler / rétablir', 'Ctrl+Z, Ctrl+Y, flèches de la barre d\'outils et menu Édition ; 50 actions.'],
   ['Rapport d\'une zone', 'Clic droit sur la zone : rapport PDF et export Excel limités à la zone. Le bouton « Rapport PDF » de la barre d\'outils est retiré.'],
   ['Erreurs serveur lisibles', 'Plus de « Failed to fetch » muet : message clair si le serveur est arrêté ou plante.'],
