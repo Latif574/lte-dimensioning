@@ -3,6 +3,10 @@
 Chaque version est affichée en bas à droite de l'application (`v2026-12-19f`), dans Aide > Diagnostic et nouveautés, et dans le terminal au lancement
 de `python server.py` (avec le dossier d'où le serveur tourne).
 
+## 2026-12-20i
+- La liste de la bande de fréquence indique le **modèle de propagation** de chaque choix (Okumura-Hata, COST231-Hata, extrapolé), et le champ s'appelle « Bande de fréquence et modèle de propagation ».
+- Un clic **à côté d'un champ** (libellé, vide, unité) n'ouvre plus ce champ : seul un clic sur le champ lui-même l'active.
+
 ## 2026-12-20h
 - **Bandes de fréquences 700, 800, 900, 1800, 2100, 2600 MHz** : choix de la bande dans les paramètres radio du projet **ou de chaque zone**.
 - **Okumura-Hata** sous 1500 MHz, COST231-Hata de 1500 à 2000 MHz, COST231-Hata extrapolé (avec avertissement) jusqu'à 2700 MHz.

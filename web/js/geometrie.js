@@ -1,5 +1,5 @@
 /* Définition précise d'une zone : coordonnées, cercle, sommets, fichier GeoJSON / KML, limites administratives (OpenStreetMap). */
-import { h, fr, vider } from './util.js';
+import { h, fr, vider, ligneForm } from './util.js';
 import { modale, Onglets } from './ui.js';
 
 export const MAX_SOMMETS = 400;
@@ -266,8 +266,7 @@ export async function chercherLieux(q, { limite = 6 } = {}) {
 
 /* ============ Interface ============ */
 const pane = (...enfants) => h('div', { class: 'geo-pane' }, ...enfants);
-const champNombre = (id, lib, valeur, extra = {}) => h('label', { class: 'form-ligne' }, h('span', { class: 'form-lib' }, lib),
-  h('span', { class: 'form-ctrl' }, h('input', { type: 'number', id, step: 'any', value: valeur ?? '', ...extra })));
+const champNombre = (id, lib, valeur, extra = {}) => ligneForm({}, lib, h('input', { type: 'number', id, step: 'any', value: valeur ?? '', ...extra }));
 const lire = (id) => { const v = document.getElementById(id).value; return v === '' ? NaN : Number(v); };
 
 function paneRectangle(majApercu) {
@@ -380,7 +379,7 @@ export function construirePanneau({ avecDessin = false, avecSurface = false, ave
   if (avecSurface) {
     const s = h('input', { type: 'number', id: 'geo-surface', min: '0.001', step: 'any', value: '10' });
     ajouter('surface', 'Surface seule', { noeud: pane(h('p', { class: 'discret' }, 'Sans géométrie : la zone n\'est pas placée sur la carte et ses sites ne sont pas positionnés.'),
-      h('label', { class: 'form-ligne' }, h('span', { class: 'form-lib' }, 'Surface (km²)'), h('span', { class: 'form-ctrl' }, s))),
+      ligneForm({}, 'Surface (km²)', s)),
       lire: () => { const v = Number(s.value); if (!(v > 0)) throw new Error('La surface doit être strictement positive.'); return { surface_km2: v }; } }, false);
   }
   if (avecPlusTard) ajouter('plustard', 'Plus tard', { noeud: pane(h('p', null, 'Le projet est créé sans zone. Ajoutez-en ensuite avec Dimensionnement > Nouvelle zone d\'étude.')), lire: () => ({ aucune: true }) }, false);

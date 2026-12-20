@@ -112,3 +112,17 @@ def test_choix_de_la_bande_800_mhz(page):
     pg.wait_for_function("document.querySelector('#st-total').textContent.includes('99 sites')")   # couverture 32, capacité 99
     pg.keyboard.press("Control+z")
     pg.wait_for_function("document.querySelector('#st-total').textContent.includes('201 sites')")
+
+
+def test_clic_a_cote_d_un_champ_ne_l_active_pas(page):
+    pg = page
+    pg.locator("#menubar").get_by_text("Fichier", exact=True).click()
+    pg.get_by_text("Nouveau projet", exact=True).first.click()
+    actif = "document.activeElement && document.activeElement.id"
+    pg.locator(".modale .form-lib", has_text="Morphologie").click()                  # le libellé
+    assert pg.evaluate(actif) != "np-morph"
+    ligne = pg.locator(".modale .form-ligne", has_text="Abonnés").first.bounding_box()
+    pg.mouse.click(ligne["x"] + 120, ligne["y"] + ligne["height"] / 2)                # le vide entre le libellé et le champ
+    assert pg.evaluate(actif) != "np-abo"
+    pg.locator("#np-abo").click()                                                     # un clic sur le champ l'active
+    assert pg.evaluate(actif) == "np-abo"

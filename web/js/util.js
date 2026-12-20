@@ -5,6 +5,16 @@ export const $ = (sel, racine = document) => racine.querySelector(sel);
 export const $$ = (sel, racine = document) => Array.from(racine.querySelectorAll(sel));
 
 /* h('div', {class:'a', onclick: f, dataset:{x:1}}, 'texte', autreNoeud) : création de nœuds sans innerHTML */
+/* Ligne de formulaire « libellé + champ ». Ce n'est volontairement pas un <label> englobant : sinon un clic n'importe où dans la ligne
+   (à côté du champ, sur l'unité, dans le vide) activerait le champ. Seul un clic sur le champ lui-même l'active. */
+export function ligneForm(attrs, lib, ...ctrls) {
+  const zone = h('span', { class: 'form-ctrl' }, ...ctrls);
+  const libelle = h('span', { class: 'form-lib' }, ...(Array.isArray(lib) ? lib : [lib]));
+  const champ = zone.querySelector('input, select, textarea');
+  if (champ && !champ.hasAttribute('aria-label')) champ.setAttribute('aria-label', libelle.textContent.trim());
+  return h('div', { class: 'form-ligne', ...(attrs || {}) }, libelle, zone);
+}
+
 export function h(tag, attrs, ...enfants) {
   const n = document.createElement(tag);
   for (const [k, v] of Object.entries(attrs || {})) {

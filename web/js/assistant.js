@@ -3,7 +3,7 @@
       coordonnées ou simple surface (« Autres méthodes ») ; le dessin à la souris se fait sur la carte ;
    2) fenêtre de saisie des valeurs du choix, avec la surface à dimensionner (celle du contour, modifiable).
    « Retour » ramène à l'étape 1 sans perdre la saisie. */
-import { h, $, fr } from './util.js';
+import { h, $, fr, ligneForm } from './util.js';
 import { modale } from './ui.js';
 import { construirePanneau } from './geometrie.js';
 
@@ -22,7 +22,7 @@ export function dialogueNouveauProjet(config) {
   const morph = h('select', { id: 'np-morph' }, ...Object.entries(config.morphologies).map(([k, m]) => h('option', { value: k }, m.libelle)));
   morph.value = config.zone.morphologie;
   const abonnes = h('input', { type: 'number', id: 'np-abo', value: '', placeholder: 'Ex. 50000', min: '1', step: '1' });
-  const ligne = (lib, ctrl) => h('label', { class: 'form-ligne' }, h('span', { class: 'form-lib' }, lib), h('span', { class: 'form-ctrl' }, ctrl));
+  const ligne = (lib, ctrl) => ligneForm({}, lib, ctrl);
 
   let mode = 'lieu';
   let fenetre1 = null;

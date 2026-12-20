@@ -1,5 +1,5 @@
 /* Boîtes de dialogue métier : propriétés de zone, hypothèses du projet, graphiques, aide. */
-import { h, fr, entier, vider, icone } from './util.js';
+import { h, fr, entier, vider, icone, ligneForm } from './util.js';
 import { modale, Onglets } from './ui.js';
 import { grille } from './tables.js';
 import { tr } from './i18n.js';
@@ -16,7 +16,7 @@ export const GROUPES_HYPOTHESES = [
     champ('overbooking', 'Overbooking (0 = automatique)', '', { min: 0, step: 1, aide: 'Nombre d\'abonnés par utilisateur actif. 0 : débit cible / trafic par abonné.' }),
   ] },
   { titre: 'Radio', champs: [
-    champ('f_mhz', 'Bande de fréquence', 'MHz', { options: [{ v: 700, t: '700 MHz (bande 28)' }, { v: 800, t: '800 MHz (bande 20)' }, { v: 900, t: '900 MHz (bande 8)' }, { v: 1800, t: '1800 MHz (bande 3)' }, { v: 2100, t: '2100 MHz (bande 1)' }, { v: 2600, t: '2600 MHz (bande 7)' }], aide: 'Okumura-Hata sous 1500 MHz, COST231-Hata de 1500 à 2000 MHz ; au-delà de 2000 MHz le COST231-Hata est extrapolé (moins fiable). Une fréquence plus basse porte plus loin : moins de sites.' }),
+    champ('f_mhz', 'Bande de fréquence et modèle de propagation', 'MHz', { options: [{ v: 700, t: '700 MHz (bande 28) · Okumura-Hata' }, { v: 800, t: '800 MHz (bande 20) · Okumura-Hata' }, { v: 900, t: '900 MHz (bande 8) · Okumura-Hata' }, { v: 1800, t: '1800 MHz (bande 3) · COST231-Hata' }, { v: 2100, t: '2100 MHz (bande 1) · COST231-Hata extrapolé' }, { v: 2600, t: '2600 MHz (bande 7) · COST231-Hata extrapolé' }], aide: 'Okumura-Hata sous 1500 MHz, COST231-Hata de 1500 à 2000 MHz ; au-delà de 2000 MHz le COST231-Hata est extrapolé (moins fiable). Une fréquence plus basse porte plus loin : moins de sites.' }),
     champ('bande_mhz', 'Bande passante', 'MHz', { options: [1.4, 3, 5, 10, 15, 20] }),
     champ('n_secteurs', 'Secteurs par site', '', { options: [1, 2, 3] }),
     champ('hb_m', 'Hauteur de l\'eNodeB', 'm', { min: 10, max: 200, step: 1 }),
@@ -83,7 +83,7 @@ function controle(c, valeur) {
       const v = typeof o === 'object' ? o.v : o;
       s.append(h('option', { value: String(v) }, typeof o === 'object' ? o.t : String(v).replace('.', ',')));
     });
-    if (![...s.options].some((o) => o.value === String(valeur))) s.append(h('option', { value: String(valeur) }, String(valeur).replace('.', ',') + (c.u ? ' ' + c.u : '')));   // valeur hors liste (ancien projet)
+    if (![...s.options].some((o) => o.value === String(valeur))) s.append(h('option', { value: String(valeur) }, String(valeur).replace('.', ',') + (c.u ? ' ' + c.u : '') + (c.k === 'f_mhz' ? ' · ' + (valeur < 1500 ? 'Okumura-Hata' : valeur <= 2000 ? 'COST231-Hata' : 'COST231-Hata extrapolé') : '')));   // valeur hors liste (ancien projet)
     s.value = String(valeur);
     return s;
   }
@@ -112,7 +112,7 @@ export function dialogueZone(zone, config, { nouvelle = false, hypotheses = null
       defautPrecedent = nouveau; majAide();
     });
     majAide();
-    const ligne = (lib, ctrl, plus) => h('label', { class: 'form-ligne' }, h('span', { class: 'form-lib' }, lib), h('span', { class: 'form-ctrl' }, ctrl, plus || null));
+    const ligne = (lib, ctrl, plus) => ligneForm({}, lib, ctrl, plus || null);
     const general = h('div', { class: 'formulaire' },
       ligne('Nom', nom),
       ligne('Morphologie', morph),
@@ -143,8 +143,7 @@ export function dialogueZone(zone, config, { nouvelle = false, hypotheses = null
           ctrl.addEventListener('input', maj); ctrl.addEventListener('change', maj); maj();
           const reset = h('button', { class: 'lien petit', type: 'button', title: 'Revenir à la valeur du projet', onclick: () => { ctrl.value = String(ref); maj(); } }, '↺');
           champsRadio.push([c, ctrl, ref, maj]);
-          grille2.append(h('label', { class: 'form-ligne', title: c.aide || null }, h('span', { class: 'form-lib' }, marque, ' ', c.l),
-            h('span', { class: 'form-ctrl' }, ctrl, h('span', { class: 'unite' }, c.u || ''), reset)));
+          grille2.append(ligneForm({ title: c.aide || null }, [marque, ' ', c.l], ctrl, h('span', { class: 'unite' }, c.u || ''), reset));
         });
         pageRadio.append(h('h4', null, g.titre), grille2);
       });
@@ -198,7 +197,7 @@ export function dialogueHypotheses(hypotheses, config, { groupes = GROUPES_HYPOT
         if (!(c.k in config.hypotheses)) return;
         const ctrl = controle(c, hypotheses[c.k] ?? config.hypotheses[c.k]);
         champs.push([c, ctrl]);
-        grille.append(h('label', { class: 'form-ligne', title: c.aide || null }, h('span', { class: 'form-lib' }, c.l), h('span', { class: 'form-ctrl' }, ctrl, h('span', { class: 'unite' }, c.u || ''))));
+        grille.append(ligneForm({ title: c.aide || null }, c.l, ctrl, h('span', { class: 'unite' }, c.u || '')));
       });
       onglets.ajouter('g' + i, g.titre, h('div', { class: 'hyp-page' }, grille));
     });
