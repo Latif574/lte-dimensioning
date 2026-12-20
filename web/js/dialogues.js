@@ -283,8 +283,35 @@ export function aideRaccourcis() {
   const l = (k, t) => h('tr', null, h('td', { class: 'mono' }, k), h('td', null, t));
   modale({ titre: 'Raccourcis clavier', boutons: [{ label: 'Fermer', primaire: true }], contenu: h('table', { class: 'grille' }, h('tbody', null,
     l('Ctrl + O', 'Ouvrir un projet'), l('Ctrl + S', 'Enregistrer'), l('Ctrl + Maj + S', 'Enregistrer sous'), l('F5', 'Calculer tout'),
+    l('Ctrl + Z', 'Annuler la dernière action'), l('Ctrl + Y', 'Rétablir l\'action annulée'),
     l('F2', 'Renommer l\'élément sélectionné'), l('Alt + Entrée', 'Propriétés'), l('Suppr', 'Supprimer la zone sélectionnée'),
     l('Entrée', 'Terminer un polygone en cours de dessin'), l('Échap', 'Annuler le dessin ou fermer une fenêtre'))) });
+}
+
+/* Nouveautés, du plus récent au plus ancien : permet de vérifier d'un coup d'œil qu'on exécute bien la bonne version. */
+const NOUVEAUTES = [
+  ['Annuler / rétablir', 'Ctrl+Z, Ctrl+Y, flèches de la barre d\'outils et menu Édition ; 50 actions.'],
+  ['Rapport d\'une zone', 'Clic droit sur la zone : rapport PDF et export Excel limités à la zone. Le bouton « Rapport PDF » de la barre d\'outils est retiré.'],
+  ['Erreurs serveur lisibles', 'Plus de « Failed to fetch » muet : message clair si le serveur est arrêté ou plante.'],
+  ['Rapport PDF et Excel refondus', 'PDF d\'environ 10 pages (garde, sommaire, textes, graphiques), Excel à formules.'],
+  ['Paramètres radio par zone', 'Onglet « Paramètres radio » dans les propriétés de la zone ; point ● dans l\'explorateur.'],
+  ['Page Graphiques et bandeau Recalculer', 'Six graphiques Chart.js ; bandeau jaune quand les résultats ne sont plus à jour.'],
+];
+
+export function aideDiagnostic(serveur, nbActions) {
+  const ligne = (k, v) => h('tr', null, h('td', { class: 'mono' }, k), h('td', null, String(v)));
+  const oui = (b) => (b ? 'oui' : 'NON');
+  modale({ titre: 'Diagnostic et nouveautés', large: true, boutons: [{ label: 'Fermer', primaire: true }], contenu: h('div', { class: 'aide' },
+    h('h3', null, 'Ce qui tourne en ce moment'),
+    h('table', { class: 'grille' }, h('tbody', null,
+      ligne('Version du serveur', serveur ? serveur.version : 'serveur injoignable'),
+      ligne('Dossier du serveur', serveur ? serveur.dossier : '-'), ligne('Adresse de la page', location.origin),
+      ligne('Python', serveur ? serveur.python : '-'), ligne('reportlab (PDF)', serveur ? (serveur.reportlab || 'ABSENT : pip install reportlab') : '-'),
+      ligne('openpyxl (Excel)', serveur ? (serveur.openpyxl || 'ABSENT : pip install openpyxl') : '-'),
+      ligne('Leaflet (carte)', oui(window.L)), ligne('Chart.js (graphiques)', oui(window.Chart)), ligne('structuredClone (annuler)', oui(typeof structuredClone === 'function')),
+      ligne('Actions annulables', nbActions), ligne('Navigateur', navigator.userAgent))),
+    h('h3', null, 'Nouveautés (si une ligne manque ici, la version est ancienne)'),
+    h('ul', null, ...NOUVEAUTES.map(([a, b]) => h('li', null, h('strong', null, a + ' : '), b)))) });
 }
 
 export function aideAPropos(version = '') {

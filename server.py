@@ -3,6 +3,7 @@
 Lancement :  py server.py
 """
 import json
+import traceback
 import math
 import os
 import sys
@@ -18,7 +19,7 @@ ENTIERS = {"n_secteurs", "ul_prb", "n_abonnes", "type_zone", "efficacite_auto", 
 PRB_PAR_BANDE = {1.4: 6, 3: 15, 5: 25, 10: 50, 15: 75, 20: 100}
 
 
-VERSION = "2026-12-19c : rapport PDF refondu, export Excel avec formules"
+VERSION = "2026-12-19f : annuler / rétablir, rapport par zone, diagnostic"
 SURFACE_MAX_MODELE_KM2 = 5000
 
 
@@ -209,6 +210,8 @@ class Handler(SimpleHTTPRequestHandler):
             return self._json(200, PARAMS_DEFAUT)
         if self.path == "/api/config":
             return self._json(200, {**projet.config(), "version": VERSION})
+        if self.path == "/api/diagnostic":
+            return self._json(200, diagnostic(self.server.server_address[1]))
         if self.path == "/api/validation":
             return self._json(200, validation_td.cas_validation())
         return super().do_GET()
@@ -258,9 +261,24 @@ class Handler(SimpleHTTPRequestHandler):
             self._json(501, {"erreur": str(erreur)})
         except ValueError as erreur:
             self._json(400, {"erreur": str(erreur)})
+        except Exception as erreur:         # jamais de connexion coupée : le navigateur reçoit toujours une réponse lisible
+            traceback.print_exc()
+            self._json(500, {"erreur": f"Erreur interne du serveur : {erreur}"})
 
     def log_message(self, *args):
         pass
+
+
+def diagnostic(port):
+    """Informations pour vérifier quelle version tourne, depuis quel dossier, avec quelles bibliothèques."""
+    def version_de(nom):
+        try:
+            module = __import__(nom)
+            return getattr(module, "Version", None) or getattr(module, "__version__", "installé")
+        except ImportError:
+            return None
+    return {"version": VERSION, "dossier": os.path.dirname(DOSSIER_WEB), "port": port, "python": sys.version.split()[0],
+            "reportlab": version_de("reportlab"), "openpyxl": version_de("openpyxl")}
 
 
 def main():
@@ -276,6 +294,7 @@ def main():
     adresse = f"http://localhost:{port}"
     print(f"Outil de dimensionnement LTE : {adresse}  (Ctrl+C pour arrêter)")
     print(f"Version : {VERSION}")
+    print(f"Dossier : {os.path.dirname(DOSSIER_WEB)}")
     if ouvrir:
         webbrowser.open(adresse)
     try:

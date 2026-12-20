@@ -8,6 +8,7 @@ import * as D from './dialogues.js';
 import { dialogueGeometrie } from './geometrie.js';
 import { dialogueNouveauProjet } from './assistant.js';
 import { PageGraphiques } from './graphiques.js';
+import { Historique } from './historique.js';
 import { initLangue, langueActive, changerLangue, locale } from './i18n.js';
 
 const MAX_SITES_ZONE = 2500;
@@ -19,6 +20,7 @@ const etat = {
   evenements: [], calculId: 0, carte: null, filtreSites: 'toutes', attente: null,
   autoCalcul: false, obsolete: false,
 };
+const historique = new Historique(50);
 let ongletsDocs, ongletsTables, conteneurCarte, noeudAccueil, noeudGraphes, pageGraphes;
 
 /* Onglets de documents (Accueil, Carte) : fermables, et rouverts à la demande. */
@@ -33,7 +35,9 @@ function montrerDoc(id) {
 
 /* ============ Réseau ============ */
 async function appel(url, corps) {
-  const r = await fetch(url, corps === undefined ? {} : { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(corps) });
+  let r;
+  try { r = await fetch(url, corps === undefined ? {} : { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(corps) }); }
+  catch { throw new Error('Serveur injoignable : vérifiez que « python server.py » tourne toujours dans le terminal, puis rechargez la page (Ctrl+F5).'); }
   const ct = r.headers.get('Content-Type') || '';
   if (!r.ok) {
     let msg = 'Erreur ' + r.status;
@@ -75,6 +79,34 @@ const autosauvegarde = debounce(() => {
   if (etat.projet) Projet.Recents.sauvegarder(etat.projet, etat.projet.total ? etat.projet.total.n_final : null);
 }, 1200);
 function marquerModifie() { etat.modifie = true; majTitre(); autosauvegarde(); }
+
+/* Annuler / rétablir : instantanés du projet (zones, paramètres, résultats) pris avant chaque modification. */
+const instantane = () => ({ projet: structuredClone(etat.projet), obsolete: etat.obsolete, selection: { ...etat.selection } });
+function memoriser(libelle, avant = instantane()) { historique.prendre(avant, libelle); majBoutons(); }
+function appliquerInstantane(s) {
+  const p = etat.projet, copie = structuredClone(s.projet);
+  Object.keys(p).forEach((k) => { delete p[k]; });
+  Object.assign(p, copie);                    // même objet : les modules qui le référencent restent valides
+  etat.obsolete = s.obsolete;
+  etat.selection = s.selection.type === 'zone' && !p.zones.some((z) => z.id === s.selection.id) ? { type: 'zones', id: null } : s.selection;
+  etat.calculId++;                            // abandonne un calcul en cours : il portait sur l'ancien état
+  calculerSites();
+  marquerModifie(); rendreTout();
+}
+function annuler() {
+  if (!aProjet()) return;
+  const e = historique.annuler(instantane());
+  if (!e) { statut('Rien à annuler.'); return; }
+  appliquerInstantane(e.instantane);
+  journal('info', `Annulé : ${e.libelle}.`);
+}
+function retablir() {
+  if (!aProjet()) return;
+  const e = historique.retablir(instantane());
+  if (!e) { statut('Rien à rétablir.'); return; }
+  appliquerInstantane(e.instantane);
+  journal('info', `Rétabli : ${e.libelle}.`);
+}
 const aProjet = () => !!etat.projet;
 const zoneSelectionnee = () => {
   if (!etat.projet) return null;
@@ -93,7 +125,7 @@ function ouvrirProjet(p, handle = null, message = null) {
   etat.projet = p; etat.handle = handle; etat.modifie = false;
   etat.selection = { type: 'projet', id: null }; etat.sites = {}; etat.listeSites = [];
   etat.ouvert = new Set(['projet', 'zones', 'resultats']);
-  etat.obsolete = false;
+  etat.obsolete = false; historique.vider();
   montrerDoc('carte');
   journal('info', message || `Projet « ${p.nom} » ouvert (${p.zones.length} zone(s)).`);
   rendreTout();
@@ -155,7 +187,7 @@ async function enregistrer(sous = false) {
 }
 async function fermerProjet() {
   if (!(await verifierAbandon())) return;
-  etat.projet = null; etat.handle = null; etat.modifie = false; etat.sites = {}; etat.listeSites = [];
+  etat.projet = null; etat.handle = null; etat.modifie = false; etat.sites = {}; etat.listeSites = []; historique.vider();
   etat.selection = { type: null, id: null };
   ongletsDocs.retirer('carte');
   montrerDoc('accueil');
@@ -201,6 +233,7 @@ async function ajouterZone(partiel, { sansDialogue = false, zoom = false } = {})
     const ok = await D.dialogueZone(zone, etat.config, { nouvelle: true, hypotheses: etat.projet.hypotheses, autresZones: 0 });
     if (!ok) { statut('Création de la zone annulée.'); return; }
   }
+  memoriser(`Ajout de la zone « ${zone.nom} »`);
   etat.projet.zones.push(zone);
   etat.selection = { type: 'zone', id: zone.id };
   journal('info', `Zone « ${zone.nom} » ajoutée (${fr(zone.surface_km2, 2)} km², ${etat.config.morphologies[zone.morphologie].libelle}).`);
@@ -215,6 +248,7 @@ async function definirZonePrecise() {
     await ajouterZone({ polygone: r.zones[0].polygone, ...(r.zones[0].nom ? { nom: r.zones[0].nom } : {}) }, { zoom: true });
     return;
   }
+  memoriser(`Ajout de ${r.zones.length} zones`);
   const debut = etat.projet.zones.length;
   const base = { morphologie: etat.config.zone.morphologie, n_abonnes: etat.config.zone.n_abonnes, penetration_db: etat.config.morphologies[etat.config.zone.morphologie].penetration_db };
   r.zones.forEach((g, i) => etat.projet.zones.push(zoneDepuisGeometrie(g, debut + i, 'Zone', true, base)));
@@ -229,6 +263,7 @@ async function redefinirGeometrie(id) {
   if (!z) return;
   const r = await dialogueGeometrie({ titre: `Redéfinir la géométrie de « ${z.nom} »`, unique: true });
   if (!r) return;
+  memoriser(`Géométrie de « ${z.nom} »`);
   z.polygone = r.zones[0].polygone;
   z.surface_km2 = Math.round(Geo.aireKm2(z.polygone) * 1000) / 1000 || 0.001;
   journal('info', `Zone « ${z.nom} » : géométrie redéfinie (${fr(z.surface_km2, 2)} km²).`);
@@ -246,8 +281,10 @@ function dessinerZone(mode, attente = null) {
 async function proprietesZone(id, onglet = 'general') {
   const z = etat.projet.zones.find((x) => x.id === id);
   if (!z) return;
+  const avant = instantane(), nom = z.nom;
   const r = await D.dialogueZone(z, etat.config, { hypotheses: etat.projet.hypotheses, autresZones: etat.projet.zones.length - 1, onglet });
   if (!r) return;
+  memoriser(`Propriétés de « ${nom} »`, avant);
   if (r === 'tous') etat.projet.zones.forEach((o) => { if (o !== z) o.parametres = { ...z.parametres }; });
   journal('info', `Propriétés de « ${z.nom} » modifiées.`);
   apresModification();
@@ -257,10 +294,10 @@ async function renommer(id) {
   if (id) {
     const z = etat.projet.zones.find((x) => x.id === id);
     const v = await saisir('Renommer la zone', 'Nom de la zone', z.nom);
-    if (v) { z.nom = v; apresModification({ invalider: false }); }
+    if (v) { memoriser(`Renommage de « ${z.nom} »`); z.nom = v; apresModification({ invalider: false }); }
   } else {
     const v = await saisir('Renommer le projet', 'Nom du projet', etat.projet.nom);
-    if (v) { etat.projet.nom = v; marquerModifie(); rendreTout(); }
+    if (v) { memoriser('Renommage du projet'); etat.projet.nom = v; marquerModifie(); rendreTout(); }
   }
 }
 function dupliquerZone(id) {
@@ -268,6 +305,7 @@ function dupliquerZone(id) {
   if (!z) return;
   const { resultat, erreur, ...base } = z;
   const copie = Projet.nouvelleZone(etat.config, { ...base, nom: z.nom + ' (copie)', polygone: z.polygone ? z.polygone.map((p) => [...p]) : null, parametres: { ...(z.parametres || {}) } });
+  memoriser(`Duplication de « ${z.nom} »`);
   etat.projet.zones.push(copie);
   etat.selection = { type: 'zone', id: copie.id };
   journal('info', `Zone « ${z.nom} » dupliquée.`);
@@ -277,6 +315,7 @@ async function supprimerZone(id) {
   const z = etat.projet.zones.find((x) => x.id === id);
   if (!z) return;
   if (!(await confirmer(`Supprimer la zone « ${z.nom} » ?`, { titre: 'Supprimer la zone', ok: 'Supprimer' }))) return;
+  memoriser(`Suppression de « ${z.nom} »`);
   etat.projet.zones = etat.projet.zones.filter((x) => x.id !== id);
   etat.selection = { type: 'zones', id: null };
   journal('info', `Zone « ${z.nom} » supprimée.`);
@@ -284,8 +323,10 @@ async function supprimerZone(id) {
 }
 async function modifierHypotheses() {
   if (!aProjet()) return;
+  const avant = instantane();
   const h2 = await D.dialogueHypotheses(etat.projet.hypotheses, etat.config);
   if (!h2) return;
+  memoriser('Paramètres radio du projet', avant);
   const changes = Object.keys(h2).filter((k) => h2[k] !== etat.projet.hypotheses[k]);
   Object.assign(etat.projet.hypotheses, h2);
   const touchees = etat.projet.zones.filter((z) => z.parametres && changes.some((k) => k in z.parametres));
@@ -298,14 +339,20 @@ async function modifierHypotheses() {
 }
 async function modifierComplements(type) {
   if (!aProjet()) return;
-  const cout = type === 'couts';
+  const cout = type === 'couts', avant = instantane();
   const h2 = await D.dialogueHypotheses(etat.projet.hypotheses, etat.config, cout
     ? { groupes: D.GROUPES_COUTS, titre: 'Prix et exploitation', note: '' }
     : { groupes: D.GROUPES_FREQUENCES, titre: 'Spectre et réutilisation', note: '' });
   if (!h2) return;
+  memoriser(cout ? 'Paramètres de coûts' : 'Paramètres de fréquences', avant);
   Object.assign(etat.projet.hypotheses, h2);
   journal('info', cout ? 'Paramètres de coûts modifiés.' : 'Paramètres de fréquences modifiés.');
   apresModification();
+}
+async function diagnostic() {
+  let serveur = null;
+  try { serveur = await appel('/api/diagnostic'); } catch { /* serveur arrêté : le dialogue le signale */ }
+  D.aideDiagnostic(serveur, historique.passe.length);
 }
 async function validationTD() {
   try { D.dialogueValidation(await appel('/api/validation')); } catch (e) { journal('erreur', 'Cas de validation impossibles : ' + e.message); }
@@ -370,12 +417,14 @@ function rendreTout() {
 
 function majBoutons() {
   const a = aProjet();
+  $('#st-version').textContent = 'v' + String((etat.config || {}).version || '').split(' :')[0];
   const obsolete = a && etat.obsolete;
   $('#bandeau-calcul').hidden = !obsolete;
   $('#tables').classList.toggle('obsolete', !!obsolete);
   $$('.tb-btn.primaire').forEach((b) => { b.classList.toggle('a-calculer', !!obsolete); const s = b.querySelector('span'); if (s) s.textContent = obsolete ? 'Recalculer' : 'Calculer'; });
   const itRes = ongletsTables && ongletsTables.items.get('resultats');
   if (itRes) itRes.bouton.classList.toggle('obsolete', !!obsolete);
+  $$('[data-histo]').forEach((b) => { b.disabled = !a || !(b.dataset.histo === 'annuler' ? historique.peutAnnuler() : historique.peutRetablir()); });
   $$('[data-requiert]').forEach((b) => {
     const r = b.dataset.requiert;
     b.disabled = r === 'projet' ? !a : r === 'zone' ? !zoneDetail() || !zoneDetail().resultat : false;
@@ -453,6 +502,8 @@ function menuNoeud(x, y, type, id) {
       { label: 'Redéfinir la géométrie…', action: () => redefinirGeometrie(id) },
       { label: 'Zoom sur la zone', disabled: !(etat.projet.zones.find((z) => z.id === id) || {}).polygone, action: () => { montrerDoc('carte'); etat.carte.zoomZone(id); } },
       { label: 'Calculer', key: 'F5', action: () => calculerTout('manuel') }, sep,
+      { label: 'Rapport PDF de la zone…', disabled: !(etat.projet.zones.find((z) => z.id === id) || {}).resultat, action: () => rapportPdf(id) },
+      { label: 'Export Excel de la zone…', disabled: !(etat.projet.zones.find((z) => z.id === id) || {}).resultat, action: () => exporterExcelZone(id) }, sep,
       { label: 'Renommer', key: 'F2', action: () => renommer(id) }, { label: 'Dupliquer', action: () => dupliquerZone(id) },
       { label: 'Supprimer', key: 'Suppr', action: () => supprimerZone(id) }]);
   } else if (type === 'zones') {
@@ -564,17 +615,32 @@ async function exporterExcel() {
     journal('ok', `Projet « ${etat.projet.nom} » exporté vers Excel.`); statut('Prêt');
   } catch (e) { journal('erreur', 'Export Excel impossible : ' + e.message); }
 }
-async function rapportPdf() {
-  const z = zoneDetail();
+/* Rapport et export d'une seule zone : même document que celui du projet, limité à cette zone. */
+const nomFichier = (s) => s.replace(/[\\/:*?"<>|\s]+/g, '_');
+function corpsZone(z) {
+  const c = corpsProjet(etat.projet);
+  return { ...c, nom: `${etat.projet.nom} : ${z.nom}`, zones: c.zones.filter((o) => o.id === z.id) };
+}
+async function rapportPdf(id) {
+  const z = typeof id === 'string' ? etat.projet.zones.find((o) => o.id === id) : zoneDetail();
   if (!z || !z.resultat) { journal('warn', 'Sélectionnez une zone calculée pour générer son rapport.'); return; }
+  if (etat.obsolete) journal('warn', 'Les résultats sont obsolètes : le rapport utilise les paramètres actuels, recalculés pour l\'occasion.');
   statut('Génération du rapport PDF…');
   try {
-    const centre = z.polygone ? [z.polygone.reduce((s, q) => s + q[0], 0) / z.polygone.length, z.polygone.reduce((s, q) => s + q[1], 0) / z.polygone.length] : null;
-    const blob = await appel('/api/rapport', { params: z.resultat.params, autres_marges_db: z.resultat.autres_marges_db,
-      zone: { source: z.polygone ? 'carte' : 'saisie', surface_km2: z.surface_km2, centre, nom: z.nom, morphologie: etat.config.morphologies[z.morphologie].libelle } });
-    telecharger(`rapport_${z.nom.replace(/[\\/:*?"<>|\s]+/g, '_')}.pdf`, blob, 'application/pdf');
+    const blob = await appel('/api/projet/rapport', corpsZone(z));
+    telecharger(`rapport_${nomFichier(etat.projet.nom)}_${nomFichier(z.nom)}.pdf`, blob, 'application/pdf');
     journal('ok', `Rapport PDF généré pour la zone « ${z.nom} ».`); statut('Prêt');
   } catch (e) { journal('erreur', 'Rapport PDF impossible : ' + e.message); }
+}
+async function exporterExcelZone(id) {
+  const z = etat.projet.zones.find((o) => o.id === id);
+  if (!z || !z.resultat) { journal('warn', 'Sélectionnez une zone calculée pour l\'exporter.'); return; }
+  statut('Export Excel de la zone…');
+  try {
+    const blob = await appel('/api/projet/excel', corpsZone(z));
+    telecharger(`${nomFichier(etat.projet.nom)}_${nomFichier(z.nom)}.xlsx`, blob, 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet');
+    journal('ok', `Zone « ${z.nom} » exportée vers Excel.`); statut('Prêt');
+  } catch (e) { journal('erreur', 'Export Excel impossible : ' + e.message); }
 }
 
 /* ============ Menus ============ */
@@ -634,6 +700,9 @@ function definirMenus() {
       { label: 'Fermer le projet', disabled: () => !aProjet(), action: fermerProjet },
     ] },
     { label: 'Édition', items: [
+      { label: 'Annuler l\'action', key: 'Ctrl+Z', disabled: () => !aProjet() || !historique.peutAnnuler(), action: annuler },
+      { label: 'Rétablir l\'action', key: 'Ctrl+Y', disabled: () => !aProjet() || !historique.peutRetablir(), action: retablir },
+      { sep: true },
       { label: 'Renommer', key: 'F2', disabled: () => !aProjet(), action: () => renommer(etat.selection.type === 'zone' ? etat.selection.id : null) },
       { label: 'Propriétés…', key: 'Alt+Entrée', disabled: () => !aProjet() || !['zone', 'hypotheses'].includes(etat.selection.type), action: () => ouvrirNoeud(etat.selection.type, etat.selection.id) },
       { sep: true },
@@ -677,7 +746,8 @@ function definirMenus() {
     ] },
     { label: 'Rapport', items: [
       { label: 'Graphiques d\'analyse…', disabled: () => !zoneDetail() || !zoneDetail().resultat, action: graphiques },
-      { label: 'Rapport PDF de la zone…', disabled: () => !zoneDetail() || !zoneDetail().resultat, action: rapportPdf },
+      { label: 'Rapport PDF de la zone…', disabled: () => !zoneDetail() || !zoneDetail().resultat, action: () => rapportPdf() },
+      { label: 'Export Excel de la zone…', disabled: () => !zoneDetail() || !zoneDetail().resultat, action: () => zoneDetail() && exporterExcelZone(zoneDetail().id) },
       { sep: true },
       { label: 'Rapport PDF du projet…', disabled: () => !aProjet() || !etat.projet.total, action: rapportProjetPdf },
       { label: 'Export Excel du projet…', disabled: () => !aProjet() || !etat.projet.total, action: exporterExcel },
@@ -685,22 +755,23 @@ function definirMenus() {
     { label: 'Aide', items: [
       { label: 'Guide d\'utilisation', action: D.aideGuide }, { label: 'Périmètre de l\'outil', action: D.aidePerimetre },
       { label: 'Formules utilisées', action: D.aideFormules }, { label: 'Raccourcis clavier', action: D.aideRaccourcis }, { sep: true },
+      { label: 'Diagnostic et nouveautés…', action: diagnostic },
       { label: 'À propos', action: () => D.aideAPropos(etat.config.version) },
     ] },
   ];
 }
 
 function construireBarreOutils() {
-  const b = (ico, titre, f, { libelle, primaire, requiert } = {}) => h('button', { class: 'tb-btn' + (primaire ? ' primaire' : ''), type: 'button', title: titre, 'aria-label': titre, onclick: f, dataset: requiert ? { requiert } : {} }, icone(ico, 17), libelle ? h('span', null, libelle) : null);
+  const b = (ico, titre, f, { libelle, primaire, requiert, histo } = {}) => h('button', { class: 'tb-btn' + (primaire ? ' primaire' : ''), type: 'button', title: titre, 'aria-label': titre, onclick: f, dataset: { ...(requiert ? { requiert } : {}), ...(histo ? { histo } : {}) } }, icone(ico, 17), libelle ? h('span', null, libelle) : null);
   const sep = () => h('span', { class: 'tb-sep' });
   vider($('#toolbar')).append(
     b('nouveau', 'Nouveau projet', nouveauProjet), b('ouvrir', 'Ouvrir un projet (Ctrl+O)', ouvrirDepuisFichier), b('enregistrer', 'Enregistrer (Ctrl+S)', () => enregistrer(false), { requiert: 'projet' }),
+    b('annuler', 'Annuler la dernière action (Ctrl+Z)', annuler, { histo: 'annuler' }), b('retablir', 'Rétablir l\'action annulée (Ctrl+Y)', retablir, { histo: 'retablir' }),
     sep(), b('polygone', 'Dessiner une zone (polygone)', () => dessinerZone('poly'), { requiert: 'projet' }), b('rectangle', 'Dessiner une zone (rectangle)', () => dessinerZone('rect'), { requiert: 'projet' }),
     sep(),
     b('reglages', 'Paramètres radio du projet', modifierHypotheses, { requiert: 'projet', libelle: 'Paramètres radio' }),
     b('calculer', 'Calculer tout (F5)', () => calculerTout('manuel'), { requiert: 'projet', primaire: true, libelle: 'Calculer' }), sep(),
     b('graphique', 'Graphiques d\'analyse de la zone', graphiques, { requiert: 'zone', libelle: 'Graphiques' }),
-    b('pdf', 'Rapport PDF de la zone', rapportPdf, { requiert: 'zone', libelle: 'Rapport PDF' }),
     h('span', { class: 'espace' }), b('langue', 'Langue / Language', () => appliquerLangue(langueActive() === 'fr' ? 'en' : 'fr'), { libelle: langueActive().toUpperCase() }),
     b('lune', 'Basculer le thème clair / sombre', basculerTheme));
 }
@@ -714,6 +785,8 @@ function brancherClavier() {
     if (ctrl && e.key.toLowerCase() === 's') { e.preventDefault(); enregistrer(e.shiftKey); }
     else if (ctrl && e.key.toLowerCase() === 'o') { e.preventDefault(); ouvrirDepuisFichier(); }
     else if (ctrl && e.key.toLowerCase() === 'b') { e.preventDefault(); basculerPanneau('explorateur'); }
+    else if (ctrl && !champ && e.key.toLowerCase() === 'z' && !e.shiftKey) { e.preventDefault(); annuler(); }
+    else if (ctrl && !champ && (e.key.toLowerCase() === 'y' || (e.key.toLowerCase() === 'z' && e.shiftKey))) { e.preventDefault(); retablir(); }
     else if (e.key === 'F5') { e.preventDefault(); calculerTout('manuel'); }
     else if (e.key === 'Escape' && etat.carte && etat.carte.enDessin) { etat.carte.annuler(); etat.attente = null; statut('Dessin annulé.'); }
     else if (e.key === 'Enter' && etat.carte && etat.carte.mode === 'poly' && !champ) etat.carte.terminerPolygone();

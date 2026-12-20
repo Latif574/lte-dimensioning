@@ -1,0 +1,22 @@
+# Journal des modifications
+
+Chaque version est affichée en bas à droite de l'application (`v2026-12-19f`), dans Aide > Diagnostic et nouveautés, et dans le terminal au lancement
+de `python server.py` (avec le dossier d'où le serveur tourne).
+
+## 2026-12-19f
+- Aide > **Diagnostic et nouveautés** : version, dossier du serveur, adresse, Python, reportlab, openpyxl, Leaflet, Chart.js, nombre d'actions annulables.
+- Version visible dans la barre d'état. Configuration de débogage VS Code (`.vscode/launch.json`) et visite guidée (`tests/visite_guidee.py`).
+
+## 2026-12-19e
+- **Annuler / rétablir** : Ctrl+Z, Ctrl+Y (ou Ctrl+Maj+Z), flèches de la barre d'outils, menu Édition. 50 actions.
+
+## 2026-12-19d
+- Rapport PDF et export Excel **d'une zone** (clic droit sur la zone). Le bouton « Rapport PDF » de la barre d'outils est retiré.
+- Le serveur répond toujours (plus de « Failed to fetch » muet) ; message clair si le serveur est arrêté.
+
+## 2026-12-19c
+- Rapport PDF du projet d'environ 10 pages (garde, sommaire, textes générés, graphiques) et export Excel avec formules.
+
+## Avant
+- Correctif des onglets de « Propriétés de la zone ».
+- Paramètres radio par zone, page Graphiques (Chart.js), bandeau « Recalculer ».

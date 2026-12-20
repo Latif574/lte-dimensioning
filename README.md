@@ -96,3 +96,13 @@ sur la surface totale, car chaque zone arrondit vers le haut.
 ## Prévu ensuite
 
 Qualité de service, annuler/rétablir.
+
+
+## Déboguer et visualiser les modifications
+
+- **Quelle version tourne ?** Le terminal affiche `Version` et `Dossier` au lancement ; l'application l'affiche en bas à droite et dans Aide > Diagnostic et nouveautés.
+- **VS Code** : onglet Exécuter et déboguer (Ctrl+Maj+D), puis « Tout déboguer (serveur + navigateur) » (F5). Points d'arrêt possibles en Python et en JavaScript.
+- **Console du navigateur** : F12, onglet Console ; l'onglet Réseau montre les appels `/api/...`.
+- **Voir ce qui a changé** : `git status`, `git diff`, ou l'onglet Contrôle de code source de VS Code.
+- **Visite guidée** : `pip install playwright`, `playwright install chromium`, puis `python tests/visite_guidee.py` ouvre le navigateur au ralenti.
+- **Test automatique dans un vrai navigateur** : `python -m pytest tests/test_navigateur.py` (ignoré si Playwright n'est pas installé).
