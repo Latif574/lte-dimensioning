@@ -84,6 +84,14 @@ def conseils(res, params=None):
                                    f"au bord de cellule n'est que de {pcov:.1f} %. Indiquez une probabilité cible "
                                    f"(ex. 95 %) pour que la marge soit calculée automatiquement."})
 
+    # 3c. Mix de services (QCI)
+    if res.get("mix_actif") and res.get("mix_services"):
+        dom = max(res["mix_services"], key=lambda d: d["trafic_mbps"])
+        liste.append({"niveau": "info",
+                      "texte": f"Mix de services : {res['trafic_abonne_utilise_mbps'] * 1000:.1f} kbit/s par abonné en heure chargée ; "
+                               f"« {dom['nom']} » (QCI {dom['qci']}) pèse {dom['poids_pct']:.0f} % du trafic. "
+                               "Réduire ce service (part d'abonnés, activité ou débit) est le levier le plus efficace sur la capacité."})
+
     # 4. Extrapolation du modèle
     if p and p.get("f_mhz", 1800) > 2000:
         liste.append({"niveau": "attention",

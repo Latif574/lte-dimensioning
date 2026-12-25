@@ -96,11 +96,11 @@ sur la surface totale, car chaque zone arrondit vers le haut.
 ## Validation automatique
 
 La suite de tests couvre le moteur de calcul, l'API, les exports et l'interface dans un vrai navigateur.
-Elle compte **170 tests** qui passent en moins de 10 secondes :
+Elle compte **192 tests** qui passent en moins de 10 secondes :
 
 ```
 python -m pytest -q
-# 170 passed in 9.46s
+# 192 passed in 9.46s
 ```
 
 La répartition par fichier est donnée ci-dessous. Les tests vérifient des valeurs exactes (comparées au TD),

@@ -40,8 +40,9 @@ PARAMS_DEFAUT = {
     "pcov_cible_pct": 0,         # probabilité de couverture visée au bord de cellule en % ; 0 = marge fixe (comportement historique)
     "shadowing_sigma_db": 8,     # écart-type du shadowing (dB), typiquement 6 à 8 dB
     "shadowing_db": 8,           # part de marge de shadowing déjà incluse dans marges_db (pour la retirer si Pcov utilisée)
+    # --- Mix de services (QCI) ---
+    **services.parametres_defaut(),  # mix_actif = 0 : trafic par abonné inchangé (comportement historique)
 }
-PARAMS_DEFAUT.update(services.parametres_defaut())   # mix de services, désactivé par défaut
 
 
 def valider(p):
@@ -90,9 +91,9 @@ def dimensionner(**kwargs):
     valider(p)
 
     # 0. Entrées dérivées
-    trafic_mix, detail_mix = services.trafic_par_abonne(p)
-    if p["mix_actif"]:      # le mix remplace le trafic unique et le volume mensuel
-        trafic_abonne = trafic_mix
+    mix_detail = []
+    if p["mix_actif"]:
+        trafic_abonne, mix_detail = services.trafic_par_abonne(p)   # le mix remplace trafic unique et volume mensuel
     elif p["volume_go_mois"] > 0:
         trafic_abonne = capacity.trafic_abonne_depuis_volume(p["volume_go_mois"], p["part_heure_chargee"])
     else:
@@ -191,8 +192,7 @@ def dimensionner(**kwargs):
         "n_couv": nc,
         "efficacite_utilisee": efficacite, "mcs": nom_mcs,
         "trafic_abonne_utilise_mbps": trafic_abonne,
-        "mix_actif": p["mix_actif"],
-        "services": detail_mix if p["mix_actif"] else [],
+        "mix_actif": p["mix_actif"], "mix_services": mix_detail,
         "debit_cellule_mbps": d_cell,
         "debit_site_mbps": d_site, "trafic_mbps": trafic,
         "users_simultanes_cellule": users_cell,
@@ -215,10 +215,6 @@ def dimensionner(**kwargs):
     }
     # 7. Interprétation et conseils actionnables pour l'utilisateur
     resultat["conseils"] = conseils.conseils(resultat, p)
-    if p["mix_actif"]:
-        dominant = max(detail_mix, key=lambda s: s["trafic_mbps"])
-        resultat["conseils"].append({"niveau": "info", "texte": (
-            f"Mix de services : « {dominant['nom']} » domine avec {dominant['poids_pct']:.0f} % du trafic par abonné.")})
     return resultat
 
 

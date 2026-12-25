@@ -19,7 +19,7 @@ ENTIERS = {"n_secteurs", "ul_prb", "n_abonnes", "type_zone", "efficacite_auto", 
 PRB_PAR_BANDE = {1.4: 6, 3: 15, 5: 25, 10: 50, 15: 75, 20: 100}
 
 
-VERSION = "2026-12-20j : qualité de service, scénarios, rapport de zone court"
+VERSION = "2026-12-25k : mix de services (QCI), probabilité de couverture, conseils"
 SURFACE_MAX_MODELE_KM2 = 5000
 
 

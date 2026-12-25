@@ -16,6 +16,21 @@ export const GROUPES_HYPOTHESES = [
     champ('blocage_max_pct', 'Blocage maximal visé (0 = non utilisé)', '%', { min: 0, max: 49, step: 0.5, aide: 'Qualité de service : probabilité maximale qu\'un utilisateur ne trouve pas de ressource au débit cible (loi d\'Erlang B). 0 : critère non utilisé, la qualité est seulement indiquée.' }),
     champ('overbooking', 'Overbooking (0 = automatique)', '', { min: 0, step: 1, aide: 'Nombre d\'abonnés par utilisateur actif. 0 : débit cible / trafic par abonné.' }),
   ] },
+  { titre: 'Mix de services (QCI)', note: "Utilisé seulement si le mix est activé.", champs: [
+    champ('mix_actif', 'Mix de services', '', { options: [{ v: 0, t: 'Désactivé (trafic par abonné unique)' }, { v: 1, t: 'Activé (somme des services)' }], aide: "Activé : le trafic par abonné devient la somme, service par service, de part d'abonnés x activité en heure chargée x débit. Il remplace le trafic par abonné et le volume mensuel." }),
+    champ('svc_volte_part_pct', 'VoLTE (voix) (QCI 1) : part d\'abonnés', '%', { min: 0, max: 100, step: 5 }),
+    champ('svc_volte_activite_pct', 'VoLTE (voix) : activité en heure chargée', '%', { min: 0, max: 100, step: 1, aide: "Part des abonnés du service qui l'utilisent réellement pendant l'heure chargée." }),
+    champ('svc_volte_debit_mbps', 'VoLTE (voix) : débit', 'Mbit/s', { min: 0, step: 0.01 }),
+    champ('svc_stream_part_pct', 'Streaming vidéo (QCI 6) : part d\'abonnés', '%', { min: 0, max: 100, step: 5 }),
+    champ('svc_stream_activite_pct', 'Streaming vidéo : activité en heure chargée', '%', { min: 0, max: 100, step: 1, aide: "Part des abonnés du service qui l'utilisent réellement pendant l'heure chargée." }),
+    champ('svc_stream_debit_mbps', 'Streaming vidéo : débit', 'Mbit/s', { min: 0, step: 0.01 }),
+    champ('svc_web_part_pct', 'Navigation web (QCI 8) : part d\'abonnés', '%', { min: 0, max: 100, step: 5 }),
+    champ('svc_web_activite_pct', 'Navigation web : activité en heure chargée', '%', { min: 0, max: 100, step: 1, aide: "Part des abonnés du service qui l'utilisent réellement pendant l'heure chargée." }),
+    champ('svc_web_debit_mbps', 'Navigation web : débit', 'Mbit/s', { min: 0, step: 0.01 }),
+    champ('svc_fond_part_pct', 'Données de fond / réseaux sociaux (QCI 9) : part d\'abonnés', '%', { min: 0, max: 100, step: 5 }),
+    champ('svc_fond_activite_pct', 'Données de fond / réseaux sociaux : activité en heure chargée', '%', { min: 0, max: 100, step: 1, aide: "Part des abonnés du service qui l'utilisent réellement pendant l'heure chargée." }),
+    champ('svc_fond_debit_mbps', 'Données de fond / réseaux sociaux : débit', 'Mbit/s', { min: 0, step: 0.01 }),
+  ] },
   { titre: 'Radio', champs: [
     champ('f_mhz', 'Bande de fréquence et modèle de propagation', 'MHz', { options: [{ v: 700, t: '700 MHz (bande 28) · Okumura-Hata' }, { v: 800, t: '800 MHz (bande 20) · Okumura-Hata' }, { v: 900, t: '900 MHz (bande 8) · Okumura-Hata' }, { v: 1800, t: '1800 MHz (bande 3) · COST231-Hata' }, { v: 2100, t: '2100 MHz (bande 1) · COST231-Hata extrapolé' }, { v: 2600, t: '2600 MHz (bande 7) · COST231-Hata extrapolé' }], aide: 'Okumura-Hata sous 1500 MHz, COST231-Hata de 1500 à 2000 MHz ; au-delà de 2000 MHz le COST231-Hata est extrapolé (moins fiable). Une fréquence plus basse porte plus loin : moins de sites.' }),
     champ('bande_mhz', 'Bande passante', 'MHz', { options: [1.4, 3, 5, 10, 15, 20] }),
@@ -295,6 +310,8 @@ export function aideRaccourcis() {
 
 /* Nouveautés, du plus récent au plus ancien : permet de vérifier d'un coup d'œil qu'on exécute bien la bonne version. */
 const NOUVEAUTES = [
+  ['Mix de services (QCI)', 'Paramètres radio > groupe « Mix de services (QCI) » : 4 services (VoLTE, streaming, web, données de fond) avec part d\'abonnés, activité et débit ; une ligne par service dans l\'onglet Capacité.'],
+  ['Probabilité de couverture et conseils', 'Probabilité de couverture visée (shadowing log-normal) ; panneau « Interprétation et conseils » dans les résultats.'],
   ['Qualité de service, scénarios, rapport de zone court', 'Onglet Qualité de service (blocage d\'Erlang B, débit au bord) ; Dimensionnement > Comparer des scénarios ; rapport PDF d\'une zone en 6 pages.'],
   ['Abonnés à saisir', 'Le nombre d\'abonnés n\'est plus pré-rempli (nouveau projet et nouvelle zone) ; l\'import de fichier explique ce que contient le fichier.'],
   ['Excel : feuille Coûts lisible', 'Camembert du CAPEX avec pourcentages dans les parts et noms dans la légende.'],
@@ -327,6 +344,15 @@ export function aideAPropos(version = '') {
   modale({ titre: 'À propos', boutons: [{ label: 'Fermer', primaire: true }], contenu: h('div', { class: 'aide' },
     h('h3', null, 'Dimensionnement LTE'), para('Projet 6 · Ingénierie des réseaux mobiles · ESP/UCAD'),
     para('Outil de dimensionnement des réseaux LTE : couverture, capacité, zones multiples, rapports.'),
+    para('Nouveautés : mix de services QCI, probabilité de couverture, conseils actionnables (voir Aide > Diagnostic et nouveautés).'),
+    h('h3', null, 'Comment utiliser le mix de services (QCI)'),
+    h('ol', null,
+      h('li', null, 'Dimensionnement > Paramètres radio du projet, groupe « Mix de services (QCI) ».'),
+      h('li', null, 'Mettez « Mix de services » sur « Activé » : le trafic par abonné et le volume mensuel sont alors ignorés.'),
+      h('li', null, 'Pour chaque service, réglez la part d\'abonnés, l\'activité en heure chargée et le débit. Une part à 0 retire le service.'),
+      h('li', null, 'Cliquez sur Calculer (F5), puis ouvrez l\'onglet Capacité : une ligne par service, puis le trafic total.'),
+      h('li', null, 'Lisez le panneau « Interprétation et conseils » : il indique le service dominant.'),
+      h('li', null, 'Pour comparer, désactivez le mix : on retrouve le résultat historique (201 sites sur l\'exemple).')),
     para('Les valeurs radio par défaut sont des hypothèses de travail à remplacer par celles du cours.'),
     version ? h('p', { class: 'discret' }, 'Version : ' + version) : null) });
 }
