@@ -117,6 +117,7 @@ export function tableCapacite(r) {
     { cells: ['Efficacité spectrale', p.efficacite_auto ? 'table SINR → MCS' : 'saisie', p.efficacite_auto ? `SINR ${fr(p.sinr_moyen_db, 1)} dB → ${r.mcs}` : 'valeur saisie', N(fr(r.efficacite_utilisee) + ' bit/s/Hz')] },
     { cells: ['Débit par cellule', 'bande x efficacité', `${fr(p.bande_mhz, 1)} x ${fr(r.efficacite_utilisee)}`, N(fr(r.debit_cellule_mbps, 1) + ' Mbit/s')] },
     { cells: ['Débit par site', 'secteurs x débit cellule', `${p.n_secteurs} x ${fr(r.debit_cellule_mbps, 1)}`, N(fr(r.debit_site_mbps, 1) + ' Mbit/s')] },
+    ...(r.mix_actif ? (r.mix_services || []).map((s) => ({ cells: [`Service QCI ${s.qci} : ${s.nom}`, 'part x activité x débit', `${fr(s.part_pct, 0)} % x ${fr(s.activite_pct, 0)} % x ${fr(s.debit_mbps, 3)}`, N(fr(s.trafic_mbps * 1000, 2) + ' kbit/s (' + fr(s.poids_pct, 0) + ' %)')] })) : []),
     { cells: ['Trafic demandé (DL)', 'abonnés x trafic par abonné', `${entier(p.n_abonnes)} x ${fr(r.trafic_abonne_utilise_mbps, 4)}`, N(fr(r.trafic_mbps, 0) + ' Mbit/s')] },
     { cells: ['Sites - capacité DL', '⌈ trafic / débit site ⌉', `⌈ ${fr(r.trafic_mbps, 0)} / ${fr(r.debit_site_mbps, 1)} ⌉`, N(String(r.n_cap_dl))] },
     { cells: ['Utilisateurs actifs / cellule', 'débit cellule / débit cible', `${fr(r.debit_cellule_mbps, 1)} / ${fr(p.debit_dl_user_mbps, 1)}`, N(fr(r.users_simultanes_cellule, 1))] },

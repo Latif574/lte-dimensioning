@@ -3,6 +3,12 @@
 Chaque version est affichée en bas à droite de l'application (`v2026-12-19f`), dans Aide > Diagnostic et nouveautés, et dans le terminal au lancement
 de `python server.py` (avec le dossier d'où le serveur tourne).
 
+## 2026-12-25k
+- **Mix de services (QCI)** : nouveau module `src/services.py` ; 4 services (VoLTE QCI 1, streaming QCI 6, web QCI 8, données de fond QCI 9) avec part d'abonnés, activité en heure chargée et débit. Trafic par abonné = somme des services. Désactivé par défaut (`mix_actif = 0`) : résultats historiques inchangés (201 sites).
+- Interface : groupe « Mix de services (QCI) » dans les paramètres radio, une ligne par service dans l'onglet Capacité, conseil sur le service dominant.
+- Aide > À propos : mode d'emploi du mix ; Aide > Diagnostic : nouveautés mises à jour ; version `2026-12-25k`.
+- 7 nouveaux tests (192 au total).
+
 ## 2026-12-25 (amélioration documentation)
 - **README** : nouvelle section « Validation automatique » (170 tests, captures d'écran de l'exécution et de la répartition) ; correction de la section « Prévu ensuite » devenue obsolète.
 - Ajout du dossier `docs/` avec les captures des tests.
