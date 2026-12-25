@@ -26,9 +26,11 @@ export const GROUPES_HYPOTHESES = [
     champ('efficacite', 'Efficacité (saisie manuelle)', 'bit/s/Hz', { min: 0.1, step: 0.1 }),
     champ('sinr_moyen_db', 'SINR moyen de la cellule (table MCS)', 'dB', { step: 1 }),
   ] },
-  { titre: 'Marges', note: 'La marge de pénétration dépend de la morphologie : elle se règle dans les propriétés de chaque zone.', champs: [
-    champ('m_shadowing', 'Marge de shadowing', 'dB', { min: 0, step: 1 }),
+  { titre: 'Marges et couverture', note: "La marge de pénétration dépend de la morphologie : elle se règle dans les propriétés de chaque zone.", champs: [
+    champ('m_shadowing', 'Marge de shadowing', 'dB', { min: 0, step: 1, aide: "Utilisée telle quelle si la probabilité de couverture visée est 0 (comportement classique)." }),
     champ('m_interference', 'Marge d\'interférence', 'dB', { min: 0, step: 1 }),
+    champ('pcov_cible_pct', 'Probabilité de couverture visée (0 = marge fixe)', '%', { min: 0, max: 99.9, step: 0.5, aide: "Si renseignée (ex. 95), la marge de shadowing est recalculée pour garantir cette probabilité au bord de cellule ; elle remplace la marge de shadowing saisie." }),
+    champ('shadowing_sigma_db', 'Écart-type du shadowing', 'dB', { min: 1, max: 12, step: 0.5, aide: "Dispersion du shadowing log-normal (typiquement 6 à 8 dB)." }),
   ] },
   { titre: 'Bilan descendant', champs: [
     champ('bord_auto', 'SINR requis (DL et UL)', '', { options: [{ v: 0, t: 'Saisi' }, { v: 1, t: 'Déduit du débit cible' }] }),

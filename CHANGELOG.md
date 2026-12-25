@@ -3,6 +3,10 @@
 Chaque version est affichée en bas à droite de l'application (`v2026-12-19f`), dans Aide > Diagnostic et nouveautés, et dans le terminal au lancement
 de `python server.py` (avec le dossier d'où le serveur tourne).
 
+## 2026-12-25 (amélioration documentation)
+- **README** : nouvelle section « Validation automatique » (170 tests, captures d'écran de l'exécution et de la répartition) ; correction de la section « Prévu ensuite » devenue obsolète.
+- Ajout du dossier `docs/` avec les captures des tests.
+
 ## 2026-12-20j
 - **Qualité de service** : onglet « Qualité de service » (utilisateurs simultanés par cellule, charge, blocage d'Erlang B, débit au bord de cellule), paramètre « Blocage maximal visé » (0 = non utilisé, aucun effet sur les résultats existants), graphique « Blocage selon le nombre de sites », section dans le PDF et feuille dans l'Excel.
 - **Comparaison de scénarios** : Dimensionnement > Comparer des scénarios (jusqu'à 6, enregistrés dans le projet) ; section dans le PDF et feuille dans l'Excel.

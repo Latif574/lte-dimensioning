@@ -93,9 +93,28 @@ sur la surface totale, car chaque zone arrondit vers le haut.
 - **Page Graphiques** (menu Rapport ou barre d'outils) : un graphique à la fois, infobulle au survol, export PNG, graphiques de zone et de projet
   (sites par zone, CAPEX, spectre). Elle utilise Chart.js chargé depuis un CDN ; hors connexion, l'ancienne fenêtre de graphiques reste disponible.
 
+## Validation automatique
+
+La suite de tests couvre le moteur de calcul, l'API, les exports et l'interface dans un vrai navigateur.
+Elle compte **170 tests** qui passent en moins de 10 secondes :
+
+```
+python -m pytest -q
+# 170 passed in 9.46s
+```
+
+La répartition par fichier est donnée ci-dessous. Les tests vérifient des valeurs exactes (comparées au TD),
+des propriétés (le nombre de sites augmente avec les abonnés) et des erreurs attendues (fréquence hors plage rejetée).
+
+![Répartition des tests](docs/tests_repartition.png)
+
+![Exécution de la suite de tests](docs/tests_terminal.png)
+
 ## Prévu ensuite
 
-Qualité de service, annuler/rétablir.
+Toutes les fonctionnalités du cahier des charges sont livrées : qualité de service (Erlang B),
+annuler/rétablir (Ctrl+Z / Ctrl+Y), comparaison de scénarios et rapports PDF/Excel.
+Les prochaines étapes portent sur l'optimisation du placement des sites et l'export GeoJSON des résultats.
 
 
 ## Déboguer et visualiser les modifications

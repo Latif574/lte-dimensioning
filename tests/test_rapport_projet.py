@@ -88,4 +88,5 @@ def test_excel_camembert_lisible():
     import zipfile
     z = zipfile.ZipFile(io.BytesIO(export_projet_excel(DONNEES)))
     xml = next(z.read(n).decode() for n in z.namelist() if "charts/chart" in n and "pieChart" in z.read(n).decode())
+    xml = xml.replace(" />", "/>")   # sans lxml, openpyxl écrit « <tag /> »
     assert '<showPercent val="1"/>' in xml and '<showVal val="0"/>' in xml and '<showCatName val="0"/>' in xml and '<showSerName val="0"/>' in xml

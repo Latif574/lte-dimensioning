@@ -298,3 +298,33 @@ table.comparaison td.num, table.comparaison th.num { text-align: right; }
 table.comparaison td.meilleur { background: rgba(16, 185, 129, .18); font-weight: 600; }
 .barre-sc { height: 6px; background: var(--panneau2); border-radius: 3px; margin-top: 3px; }
 .barre-sc span { display: block; height: 100%; background: var(--accent); border-radius: 3px; }
+
+
+/* ---------- Panneau interprétation et conseils ---------- */
+.conseils {
+  margin: 4px 0 12px;
+  padding: 10px 14px;
+  border: 1px solid var(--bord, #cbd5e1);
+  border-left: 4px solid #1F4E79;
+  border-radius: 6px;
+  background: #f1f6fb;
+}
+.conseils-titre {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  font-weight: 600;
+  color: #1F4E79;
+  margin-bottom: 6px;
+}
+.conseils ul { margin: 0; padding-left: 4px; list-style: none; }
+.conseils li {
+  display: flex;
+  align-items: flex-start;
+  gap: 8px;
+  padding: 3px 0;
+  line-height: 1.4;
+}
+.conseils li .ico { flex: 0 0 auto; margin-top: 2px; color: #1F4E79; }
+.conseils li.attention { color: #92400e; }
+.conseils li.attention .ico { color: #b45309; }

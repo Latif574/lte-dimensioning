@@ -1,5 +1,5 @@
 """Orchestration : N = max(N_couv, N_cap)."""
-from src import capacity, coverage, erlang, link_budget, mcs, propagation
+from src import capacity, conseils, coverage, erlang, link_budget, mcs, propagation, services
 
 PRB_HZ = 180e3  # un PRB = 12 sous-porteuses x 15 kHz = 180 kHz
 
@@ -36,7 +36,12 @@ PARAMS_DEFAUT = {
     "efficacite_ul": 1.0,        # efficacité spectrale moyenne en montant
     "ul_part_trafic": 0.25,      # trafic montant / trafic descendant
     "blocage_max_pct": 0,        # qualité de service : blocage maximal visé (Erlang B) en % ; 0 = non utilisé
+    # --- Probabilité de couverture (shadowing log-normal) ---
+    "pcov_cible_pct": 0,         # probabilité de couverture visée au bord de cellule en % ; 0 = marge fixe (comportement historique)
+    "shadowing_sigma_db": 8,     # écart-type du shadowing (dB), typiquement 6 à 8 dB
+    "shadowing_db": 8,           # part de marge de shadowing déjà incluse dans marges_db (pour la retirer si Pcov utilisée)
 }
+PARAMS_DEFAUT.update(services.parametres_defaut())   # mix de services, désactivé par défaut
 
 
 def valider(p):
@@ -73,6 +78,11 @@ def valider(p):
         raise ValueError("La part de trafic montant ne peut pas être négative.")
     if not 0 <= p["blocage_max_pct"] < 50:
         raise ValueError("Le blocage maximal visé doit être compris entre 0 et 50 %.")
+    if not 0 <= p["pcov_cible_pct"] < 100:
+        raise ValueError("La probabilité de couverture visée doit être comprise entre 0 et 100 % (exclu).")
+    if p["shadowing_sigma_db"] <= 0:
+        raise ValueError("L'écart-type du shadowing doit être strictement positif.")
+    services.valider(p)
 
 
 def dimensionner(**kwargs):
@@ -80,7 +90,10 @@ def dimensionner(**kwargs):
     valider(p)
 
     # 0. Entrées dérivées
-    if p["volume_go_mois"] > 0:
+    trafic_mix, detail_mix = services.trafic_par_abonne(p)
+    if p["mix_actif"]:      # le mix remplace le trafic unique et le volume mensuel
+        trafic_abonne = trafic_mix
+    elif p["volume_go_mois"] > 0:
         trafic_abonne = capacity.trafic_abonne_depuis_volume(p["volume_go_mois"], p["part_heure_chargee"])
     else:
         trafic_abonne = p["trafic_abonne_mbps"]
@@ -97,15 +110,24 @@ def dimensionner(**kwargs):
     else:
         nom_mcs, efficacite = None, p["efficacite"]
 
+    # 0b. Marge de shadowing et probabilité de couverture
+    if p["pcov_cible_pct"] > 0:
+        marge_shadowing = link_budget.marge_shadowing(p["pcov_cible_pct"] / 100.0, p["shadowing_sigma_db"])
+        marges_effectives = p["marges_db"] - p["shadowing_db"] + marge_shadowing
+    else:
+        marge_shadowing = p["shadowing_db"]
+        marges_effectives = p["marges_db"]
+    pcov_effective = 100.0 * link_budget.probabilite_couverture(marge_shadowing, p["shadowing_sigma_db"])
+
     # 1. Bilan de liaison
     bande_dl_hz = p["bande_mhz"] * 1e6
     bande_ul_hz = p["ul_prb"] * PRB_HZ
     s_dl = link_budget.sensibilite(bande_dl_hz, p["dl_nf_db"], sinr_dl)
     s_ul = link_budget.sensibilite(bande_ul_hz, p["ul_nf_db"], sinr_ul)
     mapl_dl = link_budget.mapl(p["dl_ptx_dbm"], p["dl_gain_db"], p["dl_pertes_db"],
-                               p["dl_div_db"], s_dl, p["marges_db"])
+                               p["dl_div_db"], s_dl, marges_effectives)
     mapl_ul = link_budget.mapl(p["ul_ptx_dbm"], p["ul_gain_db"], p["ul_pertes_db"],
-                               p["ul_div_db"], s_ul, p["marges_db"])
+                               p["ul_div_db"], s_ul, marges_effectives)
     mapl_min = min(mapl_dl, mapl_ul)  # le sens le plus faible limite
 
     # 2. Propagation -> rayon
@@ -154,19 +176,23 @@ def dimensionner(**kwargs):
     debit_bord_ul = p["ul_prb"] * PRB_HZ / 1e6 * eff_bord_ul
 
     # 6. Résultat final
-    return {
+    resultat = {
         "sensibilite_dl": s_dl, "sensibilite_ul": s_ul,
         "mapl_dl": mapl_dl, "mapl_ul": mapl_ul, "mapl": mapl_min,
         "sinr_dl_utilise": sinr_dl, "sinr_ul_utilise": sinr_ul,
         "modele": propagation.modele(p["f_mhz"]),
         "k": k, "b": b, "a_hm": propagation.a_hm(p["f_mhz"], p["hm_m"]),
         "correction_zone_db": propagation.correction_zone(p["f_mhz"], p["type_zone"]),
+        "marge_shadowing_db": marge_shadowing, "marges_effectives_db": marges_effectives,
+        "pcov_pct": pcov_effective, "pcov_cible_pct": p["pcov_cible_pct"], "shadowing_sigma_db": p["shadowing_sigma_db"],
         "cm_utilise": p["cm_db"] if p["type_zone"] == 0 else 0,
         "rayon_km": r,
         "surface_site_km2": coverage.surface_site(r, p["n_secteurs"]),
         "n_couv": nc,
         "efficacite_utilisee": efficacite, "mcs": nom_mcs,
         "trafic_abonne_utilise_mbps": trafic_abonne,
+        "mix_actif": p["mix_actif"],
+        "services": detail_mix if p["mix_actif"] else [],
         "debit_cellule_mbps": d_cell,
         "debit_site_mbps": d_site, "trafic_mbps": trafic,
         "users_simultanes_cellule": users_cell,
@@ -187,8 +213,21 @@ def dimensionner(**kwargs):
         "n_final": n_final,
         "limitant": "couverture" if nc >= ncap else "capacité",
     }
+    # 7. Interprétation et conseils actionnables pour l'utilisateur
+    resultat["conseils"] = conseils.conseils(resultat, p)
+    if p["mix_actif"]:
+        dominant = max(detail_mix, key=lambda s: s["trafic_mbps"])
+        resultat["conseils"].append({"niveau": "info", "texte": (
+            f"Mix de services : « {dominant['nom']} » domine avec {dominant['poids_pct']:.0f} % du trafic par abonné.")})
+    return resultat
 
 
 if __name__ == "__main__":
-    for cle, valeur in dimensionner().items():
-        print(f"{cle:28s} {valeur}")
+    r = dimensionner()
+    for cle, valeur in r.items():
+        if cle != "conseils":
+            print(f"{cle:28s} {valeur}")
+    print("\nConseils :")
+    for c in r["conseils"]:
+        marque = "(!)" if c["niveau"] == "attention" else " -"
+        print(f"  {marque} {c['texte']}")

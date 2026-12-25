@@ -42,6 +42,16 @@ export function tableResultats(projet, morphologies, selectionId, surChoix) {
     { t: 'Sites couverture', num: true }, { t: 'Sites capacité', num: true }, { t: 'Sites total', num: true }, 'Limité par'], lignes);
 }
 
+/* ---------- Interprétation et conseils ---------- */
+export function panneauConseils(r) {
+  if (!r || !r.conseils || !r.conseils.length) return null;
+  const items = r.conseils.map((c) => h('li', { class: c.niveau === 'attention' ? 'attention' : '' },
+    icone(c.niveau === 'attention' ? 'alerte' : 'info', 16), h('span', null, c.texte)));
+  return h('div', { class: 'conseils' },
+    h('div', { class: 'conseils-titre' }, icone('ampoule', 18), ' Interprétation et conseils'),
+    h('ul', null, ...items));
+}
+
 /* ---------- Sites ---------- */
 export const LIMITE_LIGNES = 2000;
 
@@ -79,7 +89,9 @@ export function tableBilan(r) {
     { cells: ['Figure de bruit (dB)', N(fr(p.dl_nf_db, 1)), N(fr(p.ul_nf_db, 1))] },
     { cells: [p.bord_auto ? 'SINR requis, débit cible (dB)' : 'SINR requis (dB)', N(fr(r.sinr_dl_utilise, 1)), N(fr(r.sinr_ul_utilise, 1))] },
     { cells: ['Sensibilité (dBm)', N(fr(r.sensibilite_dl)), N(fr(r.sensibilite_ul))] },
-    { cells: ['Marges totales (dB)', N(fr(p.marges_db, 1)), N(fr(p.marges_db, 1))] },
+    { cells: ['Marge de shadowing (dB)', N(fr(r.marge_shadowing_db, 1)), N(fr(r.marge_shadowing_db, 1))] },
+    { cells: ['Probabilité de couverture au bord', N(fr(r.pcov_pct, 1) + ' %'), N(fr(r.pcov_pct, 1) + ' %')] },
+    { cells: ['Marges totales (dB)', N(fr(r.marges_effectives_db, 1)), N(fr(r.marges_effectives_db, 1))] },
     { total: true, cells: ['MAPL (dB)', N(fr(r.mapl_dl), !ul), N(fr(r.mapl_ul), ul)] },
   ]);
 }

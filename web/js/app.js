@@ -561,7 +561,10 @@ function rendreTables() {
   if (!p) { ['resultats', 'sites', 'bilan', 'couverture', 'capacite', 'qos', 'couts', 'frequences'].forEach((i) => vide(i, 'Ouvrez ou créez un projet.')); ongletsTables.badge('sites', null); return; }
   const morph = etat.config.morphologies;
   const selId = etat.selection.type === 'zone' ? etat.selection.id : null;
-  vider($('#t-resultats')).append(T.tableResultats(p, morph, selId, (id) => choisir('zone', id)));
+  const contRes = vider($('#t-resultats'));
+  const zSel = etat.selection.type === 'zone' ? p.zones.find((o) => o.id === etat.selection.id) : null;
+  if (zSel && zSel.resultat && T.panneauConseils) { const pan = T.panneauConseils(zSel.resultat); if (pan) contRes.append(pan); }
+  contRes.append(T.tableResultats(p, morph, selId, (id) => choisir('zone', id)));
   // sites
   const cont = vider($('#t-sites'));
   const barre = h('div', { class: 'tableau-barre' });

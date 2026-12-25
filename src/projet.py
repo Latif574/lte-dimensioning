@@ -22,7 +22,7 @@ ZONE_DEFAUT = {
 
 def hypotheses_defaut():
     """Hypothèses du projet : tous les paramètres communs aux zones + marges de base."""
-    h = {k: v for k, v in PARAMS_DEFAUT.items() if k not in CLES_ZONE}
+    h = {k: v for k, v in PARAMS_DEFAUT.items() if k not in CLES_ZONE and k != "shadowing_db"}
     h.update({"m_shadowing": 8, "m_interference": 3})
     h.update(COUTS_DEFAUT)
     h.update(FREQ_DEFAUT)
@@ -60,5 +60,6 @@ def parametres_zone(hypotheses, zone):
         "type_zone": m["type_zone"],
         "cm_db": m["cm_db"],
         "marges_db": h["m_shadowing"] + penetration + h["m_interference"],
+        "shadowing_db": h["m_shadowing"],   # part de shadowing réellement incluse dans marges_db
     })
     return params, h["m_shadowing"] + h["m_interference"]
