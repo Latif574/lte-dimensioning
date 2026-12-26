@@ -328,3 +328,12 @@ table.comparaison td.meilleur { background: rgba(16, 185, 129, .18); font-weight
 .conseils li .ico { flex: 0 0 auto; margin-top: 2px; color: #1F4E79; }
 .conseils li.attention { color: #92400e; }
 .conseils li.attention .ico { color: #b45309; }
+
+/* Graphiques en plein écran */
+.graphes-actions { display: flex; gap: 8px; flex: none; }
+.graphes-vue:fullscreen { background: var(--panneau); padding: 24px 40px 28px; }
+.graphes-vue:fullscreen .graphes-toile { min-height: 0; }
+.graphes-vue:fullscreen .graphes-entete h3 { font-size: 22px; }
+.graphes-vue:fullscreen .graphes-entete p { max-width: none; font-size: 14px; }
+.graphe-canvas { cursor: zoom-in; }
+.graphes-vue:fullscreen .graphe-canvas { cursor: zoom-out; }

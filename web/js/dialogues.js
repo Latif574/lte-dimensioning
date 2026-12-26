@@ -310,6 +310,7 @@ export function aideRaccourcis() {
 
 /* Nouveautés, du plus récent au plus ancien : permet de vérifier d'un coup d'œil qu'on exécute bien la bonne version. */
 const NOUVEAUTES = [
+  ['Carte et graphiques', 'Une zone sans contour (fichier TD) apparaît sur la carte sous forme de carré indicatif avec ses sites ; les graphiques passent en plein écran.'],
   ['Mix de services (QCI)', 'Paramètres radio > groupe « Mix de services (QCI) » : 4 services (VoLTE, streaming, web, données de fond) avec part d\'abonnés, activité et débit ; une ligne par service dans l\'onglet Capacité.'],
   ['Probabilité de couverture et conseils', 'Probabilité de couverture visée (shadowing log-normal) ; panneau « Interprétation et conseils » dans les résultats.'],
   ['Qualité de service, scénarios, rapport de zone court', 'Onglet Qualité de service (blocage d\'Erlang B, débit au bord) ; Dimensionnement > Comparer des scénarios ; rapport PDF d\'une zone en 6 pages.'],
@@ -344,7 +345,7 @@ export function aideAPropos(version = '') {
   modale({ titre: 'À propos', boutons: [{ label: 'Fermer', primaire: true }], contenu: h('div', { class: 'aide' },
     h('h3', null, 'Dimensionnement LTE'), para('Projet 6 · Ingénierie des réseaux mobiles · ESP/UCAD'),
     para('Outil de dimensionnement des réseaux LTE : couverture, capacité, zones multiples, rapports.'),
-    para('Nouveautés : mix de services QCI, probabilité de couverture, conseils actionnables (voir Aide > Diagnostic et nouveautés).'),
+    para('Nouveautés : mix de services QCI, probabilité de couverture, conseils actionnables, carré indicatif des zones sans contour, graphiques en plein écran (voir Aide > Diagnostic et nouveautés).'),
     h('h3', null, 'Comment utiliser le mix de services (QCI)'),
     h('ol', null,
       h('li', null, 'Dimensionnement > Paramètres radio du projet, groupe « Mix de services (QCI) ».'),
@@ -353,6 +354,8 @@ export function aideAPropos(version = '') {
       h('li', null, 'Cliquez sur Calculer (F5), puis ouvrez l\'onglet Capacité : une ligne par service, puis le trafic total.'),
       h('li', null, 'Lisez le panneau « Interprétation et conseils » : il indique le service dominant.'),
       h('li', null, 'Pour comparer, désactivez le mix : on retrouve le résultat historique (201 sites sur l\'exemple).')),
+    h('h3', null, 'Graphiques en plein écran'),
+    para('Page Graphiques : bouton « Plein écran » (ou double-clic sur le graphique). Échap pour quitter.'),
     para('Les valeurs radio par défaut sont des hypothèses de travail à remplacer par celles du cours.'),
     version ? h('p', { class: 'discret' }, 'Version : ' + version) : null) });
 }

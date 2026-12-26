@@ -163,14 +163,15 @@ export class Carte {
   finir(latlngs) { this.annuler(); if (this.surZoneDessinee) this.surZoneDessinee(latlngs); }
 
   /* ---------- Contenu ---------- */
-  dessinerZones(zones, selectionId) {
+  dessinerZones(zones, selectionId, indicatifs = {}) {
     if (!this.map) return;
     this.groupeZones.clearLayers(); this.polygonesZones.clear();
     zones.forEach((z) => {
-      if (!z.polygone) return;
+      const pts = z.polygone || indicatifs[z.id];
+      if (!pts) return;
       const c = this.couleur(z), sel = z.id === selectionId;
-      const poly = L.polygon(z.polygone, { color: c, weight: sel ? 3.5 : 2, dashArray: sel ? null : '6 4', fillColor: c, fillOpacity: sel ? 0.16 : 0.07 })
-        .bindTooltip(z.nom, { sticky: true });
+      const poly = L.polygon(pts, { color: c, weight: sel ? 3.5 : 2, dashArray: sel || !z.polygone ? null : '6 4', fillColor: c, fillOpacity: sel ? 0.16 : 0.07 })
+        .bindTooltip(z.polygone ? z.nom : `${z.nom} (emplacement indicatif, contour non défini)`, { sticky: true });
       poly.on('click', () => { if (!this.mode && this.surZoneChoisie) this.surZoneChoisie(z.id); });
       poly.addTo(this.groupeZones);
       this.polygonesZones.set(z.id, poly);

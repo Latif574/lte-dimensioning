@@ -228,15 +228,29 @@ export class PageGraphiques {
     if (this.erreur) { this.vue.append(h('p', { class: 'graphes-vide' }, 'Graphiques indisponibles : ' + this.erreur)); return; }
     if (!gr) return;
     const exporter = h('button', { class: 'btn petit', type: 'button', disabled: !!gr.vide, onclick: () => this.exporter(gr) }, 'Exporter en PNG');
-    this.vue.append(h('div', { class: 'graphes-entete' }, h('div', null, h('h3', null, gr.titre), gr.aide ? h('p', { class: 'discret' }, gr.aide) : null), exporter));
+    const pleinEcran = h('button', { class: 'btn petit', type: 'button', disabled: !!gr.vide, title: 'Plein écran (Échap pour quitter)', onclick: () => this.basculerPleinEcran() }, 'Plein écran');
+    this.vue.append(h('div', { class: 'graphes-entete' }, h('div', null, h('h3', null, gr.titre), gr.aide ? h('p', { class: 'discret' }, gr.aide) : null), h('div', { class: 'graphes-actions' }, pleinEcran, exporter)));
     if (gr.vide) { this.vue.append(h('p', { class: 'graphes-vide' }, gr.vide)); return; }
     if (typeof window.Chart === 'undefined') { this.vue.append(h('p', { class: 'graphes-vide' }, 'La bibliothèque de graphiques n\'a pas pu être chargée (connexion internet requise).')); return; }
     this.canvas = h('canvas', { class: 'graphe-canvas' });
     this.vue.append(h('div', { class: 'graphes-toile' }, this.canvas));
     this.chart = new window.Chart(this.canvas, gr.config);
+    this.canvas.addEventListener('dblclick', () => this.basculerPleinEcran());
+    if (!this.ecouteFs) {
+      this.ecouteFs = () => { if (this.chart) setTimeout(() => this.chart && this.chart.resize(), 60); };
+      document.addEventListener('fullscreenchange', this.ecouteFs);
+    }
   }
 
-  detruire() { if (this.chart) { this.chart.destroy(); this.chart = null; } }
+  basculerPleinEcran() {
+    if (document.fullscreenElement) { document.exitFullscreen(); return; }
+    if (this.vue && this.vue.requestFullscreen) this.vue.requestFullscreen().catch(() => {});
+  }
+
+  detruire() {
+    if (this.chart) { this.chart.destroy(); this.chart = null; }
+    if (this.ecouteFs) { document.removeEventListener('fullscreenchange', this.ecouteFs); this.ecouteFs = null; }
+  }
 
   async exporter(gr) {
     if (!this.chart) return;
