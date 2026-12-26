@@ -409,7 +409,7 @@ function calculerIndicatifs() {
   etat.indicatifs = {};
   const zones = etat.projet.zones;
   const reelles = zones.filter((z) => z.polygone && z.polygone.length);
-  let lat0 = 14.7167, lon0 = -17.4677;   // Dakar par défaut
+  let lat0 = 14.772, lon0 = -17.275;   // région de Dakar, dans les terres (évite la mer)
   if (reelles.length) {
     const pts = reelles[0].polygone;
     lat0 = pts.reduce((s, p) => s + p[0], 0) / pts.length; lon0 = pts.reduce((s, p) => s + p[1], 0) / pts.length;
