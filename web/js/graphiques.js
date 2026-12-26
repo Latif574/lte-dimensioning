@@ -171,7 +171,7 @@ export function fabriquerGraphiques({ g, zone, projet }, c = { texte: '#1f2937',
   const capex = co ? co.lignes.filter((l) => l.poste.startsWith('CAPEX') && l.total_k > 0) : [];
   const o5 = base(c, { legende: true });
   delete o5.scales; o5.interaction = { mode: 'nearest', intersect: true }; o5.cutout = '58%';
-  o5.plugins.tooltip.callbacks = { label: (it) => { const tot = it.dataset.data.reduce((a, b) => a + b, 0); return ` ${it.label} : ${fr(it.parsed, 0)} k€ (${fr(100 * it.parsed / tot, 1)} %)`; } };
+  o5.plugins.tooltip.callbacks = { label: (it) => { const tot = it.dataset.data.reduce((a, b) => a + b, 0); return ` ${it.label} : ${fr(it.parsed, 0)} M FCFA (${fr(100 * it.parsed / tot, 1)} %)`; } };
   liste.push(capex.length ? {
     id: 'capex', titre: tr('Répartition du CAPEX'), aide: tr('Part de chaque poste dans l\'investissement initial du projet.'),
     config: { type: 'doughnut', plugins: [pluginLignes], options: o5, data: { labels: capex.map((l) => tr(l.poste.replace('CAPEX : ', ''))), datasets: [

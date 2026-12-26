@@ -30,8 +30,8 @@ def _bas(s):
 
 
 def _m(k):
-    """k€ -> texte lisible (k€ ou M€)."""
-    return f"{fr(k / 1000, 2)} M€" if abs(k) >= 1000 else f"{fr(k, 1)} k€"
+    """M FCFA -> texte lisible (M FCFA ou milliards)."""
+    return f"{fr(k / 1000, 2)} Md FCFA" if abs(k) >= 1000 else f"{fr(k, 1)} M FCFA"
 
 
 def _pluriel(n, singulier, pluriel=None):
@@ -59,7 +59,7 @@ def texte_resume(nom, calcul, zones):
         paragraphes.append(
             f"L'investissement initial (CAPEX) est estimé à <b>{_m(c['capex_k'])}</b>, dont {_m(c['licence_k'])} de licence de spectre, soit {_m(c['cout_site_k'])} par site. "
             f"L'exploitation annuelle (OPEX) représente {_m(c['opex_an_k'])}. Sur {c['horizon_ans']} an(s), le coût total atteint {_m(c['total_horizon_k'])}, "
-            f"soit environ {fr(c['cout_par_abonne_eur'], 0)} € par abonné.")
+            f"soit environ {fr(c['cout_par_abonne_fcfa'], 0)} FCFA par abonné.")
     f = calcul.get("frequences")
     if f and "options" in f:
         verdict = "est disponible" if f["faisable"] else "dépasse le spectre disponible"
@@ -537,12 +537,12 @@ def build_pdf_projet(nom_projet, zones_entree, calcul, hypotheses_morphologies=N
         histoire.append(H1(f"{next(num)}. Coûts"))
         if couts_ok:
             c = couts_
-            histoire.append(P(f"Le coût est évalué en milliers d'euros (k€). Il se compose d'un investissement initial (CAPEX : équipements, génie civil, transmission, licence de spectre) "
+            histoire.append(P(f"Le coût est évalué en millions de FCFA (M FCFA, 1 € = 655,957 FCFA). Il se compose d'un investissement initial (CAPEX : équipements, génie civil, transmission, licence de spectre) "
                               f"et d'un coût d'exploitation annuel (OPEX : loyer, énergie, transmission, maintenance). Le coût total est évalué sur {c['horizon_ans']} an(s) : CAPEX + horizon × OPEX."))
-            lignes = [["Poste", "Quantité", "Prix unitaire (k€)", "Total (k€)"]]
+            lignes = [["Poste", "Quantité", "Prix unitaire (M FCFA)", "Total (M FCFA)"]]
             for l in c["lignes"]:
                 q = (fr(l["quantite"], 1) + " %") if l["unitaire_k"] is None else fr(l["quantite"], 0 if float(l["quantite"]).is_integer() else 1)
-                lignes.append([l["poste"], q, "" if l["unitaire_k"] is None else fr(l["unitaire_k"], 1), fr(l["total_k"], 1)])
+                lignes.append([l["poste"], q, "" if l["unitaire_k"] is None else fr(l["unitaire_k"], 2), fr(l["total_k"], 1)])
             lignes += [["CAPEX total", "", "", fr(c["capex_k"], 1)], ["OPEX annuel", "", "", fr(c["opex_an_k"], 1)], [f"Coût total sur {c['horizon_ans']} an(s)", "", "", fr(c["total_horizon_k"], 1)]]
             histoire.append(tableau(lignes, [8.6, 2.6, 3.4, 2.8], num=(1, 2, 3), total_derniere=True))
             histoire.append(Spacer(1, 8))
@@ -550,10 +550,10 @@ def build_pdf_projet(nom_projet, zones_entree, calcul, hypotheses_morphologies=N
             if capex:
                 histoire.append(camembert("Répartition du CAPEX", [a for a, _ in capex], [b for _, b in capex]))
                 histoire.append(P(f"Figure {next(fig)} : part de chaque poste dans l'investissement initial.", "leg"))
-            histoire.append(P(f"Rapporté au réseau, le coût total revient à {_m(c['cout_par_site_k'])} par site et à environ {fr(c['cout_par_abonne_eur'], 0)} € par abonné. "
+            histoire.append(P(f"Rapporté au réseau, le coût total revient à {_m(c['cout_par_site_k'])} par site et à environ {fr(c['cout_par_abonne_fcfa'], 0)} FCFA par abonné. "
                               "Les prix unitaires sont des hypothèses de travail : ils sont modifiables dans l'outil et à remplacer par des valeurs de référence."))
             if len(c["zones"]) > 1:
-                histoire.append(tableau([["Zone", "Sites", "CAPEX (k€)", "OPEX annuel (k€)"]] + [[_e(_nom_zone(zones_entree, z["id"])), fr(z["n_sites"], 0), fr(z["capex_k"], 1), fr(z["opex_an_k"], 1)] for z in c["zones"]],
+                histoire.append(tableau([["Zone", "Sites", "CAPEX (M FCFA)", "OPEX annuel (M FCFA)"]] + [[_e(_nom_zone(zones_entree, z["id"])), fr(z["n_sites"], 0), fr(z["capex_k"], 1), fr(z["opex_an_k"], 1)] for z in c["zones"]],
                                         [7.4, 2.8, 3.8, 3.4], num=(1, 2, 3)))
         else:
             histoire.append(P((couts_ or {}).get("erreur", "Les coûts n'ont pas pu être calculés.")))
@@ -616,7 +616,7 @@ def build_pdf_projet(nom_projet, zones_entree, calcul, hypotheses_morphologies=N
                       ["CAPEX"] + [cellule(s, lambda s: _m(s["couts"]["capex_k"]) if s.get("couts") else "-") for s in sc],
                       ["OPEX annuel"] + [cellule(s, lambda s: _m(s["couts"]["opex_an_k"]) if s.get("couts") else "-") for s in sc],
                       ["Coût total"] + [cellule(s, lambda s: (_m(s["couts"]["total_horizon_k"]) + delta(s["couts"]["total_horizon_k"], base_s["couts"]["total_horizon_k"] if base_s.get("couts") else 0)) if s.get("couts") else "-") for s in sc],
-                      ["Coût par abonné"] + [cellule(s, lambda s: f"{fr(s['couts']['cout_par_abonne_eur'], 0)} €" if s.get("couts") else "-") for s in sc],
+                      ["Coût par abonné"] + [cellule(s, lambda s: f"{fr(s['couts']['cout_par_abonne_fcfa'], 0)} FCFA" if s.get("couts") else "-") for s in sc],
                       ["Spectre requis"] + [cellule(s, lambda s: (f"{fr(s['spectre']['bande_requise_mhz'], 1)} MHz" + ("" if s["spectre"]["faisable"] else " (insuffisant)")) if s.get("spectre") else "-") for s in sc]]
             histoire.append(tableau(lignes, larg, num=tuple(range(1, nn + 1))))
             erreurs = [s for s in sc if not s.get("ok")]

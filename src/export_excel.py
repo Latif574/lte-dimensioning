@@ -10,7 +10,7 @@ from src.rapport import LABELS
 from src.rapport_projet import ZONE_SEULEMENT, _nom_zone
 
 BLEU, BLEU_CLAIR, ORANGE, VERT_CLAIR, ROUGE_CLAIR, GRIS = "1F4E79", "EAF1F8", "F59E0B", "D1FAE5", "FEE2E2", "64748B"
-FMT_ENTIER, FMT_1, FMT_2, FMT_3, FMT_K = "#,##0", "#,##0.0", "#,##0.00", "#,##0.000", '#,##0.0" k€"'
+FMT_ENTIER, FMT_1, FMT_2, FMT_3, FMT_K = "#,##0", "#,##0.0", "#,##0.00", "#,##0.000", '#,##0.0" M FCFA"'
 
 
 def _importer():
@@ -134,8 +134,8 @@ def build_xlsx(nom_projet, zones_entree, calcul, morphologies=None, comparaison=
               ("Sites imposés par la capacité", f"=Zones!H{ligne_total_z}", FMT_ENTIER, "somme des zones"),
               ("Nombre de sites retenu", f"=Zones!I{ligne_total_z}", FMT_ENTIER, "maximum par zone, puis somme")]
     if couts and "capex_k" in couts:
-        lignes += [("CAPEX (k€)", "='Coûts'!D14", FMT_1, "investissement initial"), ("OPEX annuel (k€)", "='Coûts'!D15", FMT_1, ""),
-                   (f"Coût total sur {couts['horizon_ans']} an(s) (k€)", "='Coûts'!D16", FMT_1, "CAPEX + horizon x OPEX")]
+        lignes += [("CAPEX (M FCFA)", "='Coûts'!D14", FMT_1, "investissement initial"), ("OPEX annuel (M FCFA)", "='Coûts'!D15", FMT_1, ""),
+                   (f"Coût total sur {couts['horizon_ans']} an(s) (M FCFA)", "='Coûts'!D16", FMT_1, "CAPEX + horizon x OPEX")]
     if freq and "options" in freq:
         lignes += [("Motif de réutilisation K", freq["motif"], FMT_ENTIER, ""), ("Spectre requis (MHz)", freq["bande_requise_mhz"], FMT_1, f"{freq['bande_totale_mhz']:g} MHz disponibles"),
                    ("Spectre suffisant", "oui" if freq["faisable"] else "non", None, "")]
@@ -188,21 +188,21 @@ def build_xlsx(nom_projet, zones_entree, calcul, morphologies=None, comparaison=
     # ------------------------------------------------------------------ Coûts (formules)
     if couts and "lignes" in couts:
         ws_k = nouvelle("Coûts")
-        titre(ws_k, "Coûts du projet (k€)", "Cellules bleues = prix modifiables : les totaux se recalculent dans Excel.")
-        entete(ws_k, 4, ["Poste", "Quantité", "Prix unitaire (k€)", "Total (k€)"], {1: 46, 2: 14, 3: 20, 4: 16})
+        titre(ws_k, "Coûts du projet (M FCFA)", "Cellules bleues = prix modifiables : les totaux se recalculent dans Excel.")
+        entete(ws_k, 4, ["Poste", "Quantité", "Prix unitaire (M FCFA)", "Total (M FCFA)"], {1: 46, 2: 14, 3: 20, 4: 16})
         sites = couts["n_sites"]
         lg = {l["poste"]: l for l in couts["lignes"]}
         cap = [l for l in couts["lignes"] if l["poste"].startswith("CAPEX")]
         entree = Font(color="0000FF")
         r0 = 5
         for i, l in enumerate(cap, start=r0):
-            corps(ws_k, i, [l["poste"], l["quantite"], l["unitaire_k"], f"=B{i}*C{i}"], {2: FMT_ENTIER, 3: FMT_1, 4: FMT_1})
+            corps(ws_k, i, [l["poste"], l["quantite"], l["unitaire_k"], f"=B{i}*C{i}"], {2: FMT_ENTIER, 3: FMT_2, 4: FMT_1})
             ws_k.cell(row=i, column=2).font = ws_k.cell(row=i, column=3).font = entree
         fin_capex = r0 + len(cap) - 1                                    # dernière ligne CAPEX (licence)
         i_loyer, i_maint = fin_capex + 1, fin_capex + 2
         loyer = next(l for l in couts["lignes"] if l["poste"].startswith("OPEX / an : loyer"))
         maint = next(l for l in couts["lignes"] if l["poste"].startswith("OPEX / an : maintenance"))
-        corps(ws_k, i_loyer, [loyer["poste"], loyer["quantite"], loyer["unitaire_k"], f"=B{i_loyer}*C{i_loyer}"], {2: FMT_ENTIER, 3: FMT_1, 4: FMT_1})
+        corps(ws_k, i_loyer, [loyer["poste"], loyer["quantite"], loyer["unitaire_k"], f"=B{i_loyer}*C{i_loyer}"], {2: FMT_ENTIER, 3: FMT_2, 4: FMT_1})
         corps(ws_k, i_maint, ["OPEX / an : maintenance (% du CAPEX équipements et génie civil)", maint["quantite"], None, f"=B{i_maint}/100*SUM(D{r0}:D{fin_capex - 1})"], {2: FMT_1, 4: FMT_1})
         ws_k.cell(row=i_loyer, column=2).font = ws_k.cell(row=i_loyer, column=3).font = entree
         ws_k.cell(row=i_maint, column=2).font = entree
@@ -213,8 +213,8 @@ def build_xlsx(nom_projet, zones_entree, calcul, morphologies=None, comparaison=
         corps(ws_k, 14, ["CAPEX total", None, None, f"=SUM(D{r0}:D{fin_capex})"], {4: FMT_1}, gras=True, fond=fond_total)
         corps(ws_k, 15, ["OPEX annuel", None, None, f"=D{i_loyer}+D{i_maint}"], {4: FMT_1}, gras=True, fond=fond_total)
         corps(ws_k, 16, ["Coût total sur l'horizon", None, "CAPEX + horizon x OPEX", f"=D14+B13*D15"], {4: FMT_1}, gras=True, fond=fond_total)
-        corps(ws_k, 17, ["Coût total par site (k€)", None, None, f"=D16/{sites}"], {4: FMT_1})
-        corps(ws_k, 18, ["Coût total par abonné (€)", None, None, f"=D16*1000/{total['n_abonnes']}"], {4: FMT_ENTIER})
+        corps(ws_k, 17, ["Coût total par site (M FCFA)", None, None, f"=D16/{sites}"], {4: FMT_1})
+        corps(ws_k, 18, ["Coût total par abonné (FCFA)", None, None, f"=D16*1000000/{total['n_abonnes']}"], {4: FMT_ENTIER})
         graphe = PieChart()
         graphe.title, graphe.height, graphe.width = "Répartition du CAPEX", 9.5, 15
         graphe.add_data(Reference(ws_k, min_col=4, min_row=r0, max_row=fin_capex))
@@ -228,7 +228,7 @@ def build_xlsx(nom_projet, zones_entree, calcul, morphologies=None, comparaison=
         ws_k.column_dimensions["E"].width = 3
         if len(couts["zones"]) > 1:
             ws_k.cell(row=21, column=1, value="Par zone").font = Font(bold=True, color=BLEU)
-            entete(ws_k, 22, ["Zone", "Sites", "CAPEX (k€)", "OPEX annuel (k€)"])
+            entete(ws_k, 22, ["Zone", "Sites", "CAPEX (M FCFA)", "OPEX annuel (M FCFA)"])
             for i, zc in enumerate(couts["zones"], start=23):
                 corps(ws_k, i, [_nom_zone(zones_entree, zc["id"]), zc["n_sites"], round(zc["capex_k"], 2), round(zc["opex_an_k"], 2)], {2: FMT_ENTIER, 3: FMT_1, 4: FMT_1})
 
@@ -248,10 +248,10 @@ def build_xlsx(nom_projet, zones_entree, calcul, morphologies=None, comparaison=
                     ("Sites (couverture)", [val(s, lambda s: s["total"]["n_couv"]) for s in sc], FMT_ENTIER),
                     ("Sites (capacité)", [val(s, lambda s: s["total"]["n_cap"]) for s in sc], FMT_ENTIER),
                     ("Sites retenus", [val(s, lambda s: s["total"]["n_final"]) for s in sc], FMT_ENTIER),
-                    ("CAPEX (k€)", [val(s, lambda s: s["couts"]["capex_k"] if s.get("couts") else "-") for s in sc], FMT_1),
-                    ("OPEX annuel (k€)", [val(s, lambda s: s["couts"]["opex_an_k"] if s.get("couts") else "-") for s in sc], FMT_1),
-                    ("Coût total sur l'horizon (k€)", [val(s, lambda s: s["couts"]["total_horizon_k"] if s.get("couts") else "-") for s in sc], FMT_1),
-                    ("Coût par abonné (€)", [val(s, lambda s: s["couts"]["cout_par_abonne_eur"] if s.get("couts") else "-") for s in sc], FMT_ENTIER),
+                    ("CAPEX (M FCFA)", [val(s, lambda s: s["couts"]["capex_k"] if s.get("couts") else "-") for s in sc], FMT_1),
+                    ("OPEX annuel (M FCFA)", [val(s, lambda s: s["couts"]["opex_an_k"] if s.get("couts") else "-") for s in sc], FMT_1),
+                    ("Coût total sur l'horizon (M FCFA)", [val(s, lambda s: s["couts"]["total_horizon_k"] if s.get("couts") else "-") for s in sc], FMT_1),
+                    ("Coût par abonné (FCFA)", [val(s, lambda s: s["couts"]["cout_par_abonne_fcfa"] if s.get("couts") else "-") for s in sc], FMT_ENTIER),
                     ("Spectre requis (MHz)", [val(s, lambda s: s["spectre"]["bande_requise_mhz"] if s.get("spectre") else "-") for s in sc], FMT_1)]
         for i, (lib, valeurs, fmt) in enumerate(lignes_s, start=5):
             corps(ws_s, i, [lib] + valeurs, {k: fmt for k in range(2, 2 + len(sc))} if fmt else None)

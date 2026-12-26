@@ -66,7 +66,7 @@ sur la surface totale, car chaque zone arrondit vers le haut.
 ## Coûts, fréquences et cas du TD
 
 - **Coûts** (onglet Coûts, `src/couts.py`) : CAPEX (base du site, secteurs, génie civil, transmission, licence de spectre) et OPEX annuel
-  (loyer, énergie, transmission, maintenance) en k€, coût total sur l'horizon choisi, par site et par abonné. Les prix sont des hypothèses de travail.
+  (loyer, énergie, transmission, maintenance) en millions de FCFA (1 € = 655,957 FCFA), coût total sur l'horizon choisi, par site et par abonné. Les prix sont des hypothèses de travail.
 - **Répartition des fréquences** (onglet Fréquences, `src/frequences.py`) : spectre requis K x bande d'un canal pour le motif choisi, distance de
   réutilisation D/R = racine(3K), C/I indicatif et comparaison des motifs 1, 3, 4, 7, 9, 12. Ce n'est pas une affectation cellule par cellule.
 - **Cas de validation du TD** (menu Dimensionnement, `src/validation_td.py`, `src/erlang.py`) : bilans de liaison de la partie 1 comparés au corrigé,

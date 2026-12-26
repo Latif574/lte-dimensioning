@@ -40,15 +40,15 @@ def test_cas_td_valeurs_cles():
 
 def test_couts_exemple():
     r = couts.calculer_couts(201, 3, 10, 50000)
-    assert r["cout_site_k"] == 80                       # 15 + 3 x 5 + 40 + 10
-    assert r["capex_k"] == pytest.approx(201 * 80 + 500)
-    assert r["opex_an_k"] == pytest.approx(201 * 13 + 201 * 80 * 0.05)
+    assert r["cout_site_k"] == pytest.approx(52.48)     # 9,84 + 3 x 3,28 + 26,24 + 6,56
+    assert r["capex_k"] == pytest.approx(201 * 52.48 + 328)
+    assert r["opex_an_k"] == pytest.approx(201 * 8.53 + 201 * 52.48 * 0.05)
     assert r["total_horizon_k"] == pytest.approx(r["capex_k"] + 5 * r["opex_an_k"])
 
 
 def test_couts_validation():
     with pytest.raises(ValueError):
-        couts.calculer_couts(10, 3, 10, 1000, {"cout_secteur_k": -1})
+        couts.calculer_couts(10, 3, 10, 1000, {"cout_secteur_mf": -1})
     with pytest.raises(ValueError):
         couts.calculer_couts(10, 3, 10, 1000, {"horizon_ans": 0})
 
@@ -70,5 +70,5 @@ def test_projet_renvoie_couts_et_frequences():
     assert r["total"]["n_final"] == 201
     assert r["couts"]["n_sites"] == 201 and r["couts"]["zones"][0]["n_sites"] == 201
     assert r["frequences"]["motif"] == 1 and r["frequences"]["faisable"]
-    r2 = calculer_projet({"hypotheses": {"motif_reutilisation": 3, "cout_site_base_k": -5}, "zones": [z]})
+    r2 = calculer_projet({"hypotheses": {"motif_reutilisation": 3, "cout_site_base_mf": -5}, "zones": [z]})
     assert r2["frequences"]["faisable"] is False and "erreur" in r2["couts"]

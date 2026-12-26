@@ -3,6 +3,9 @@
 Chaque version est affichée en bas à droite de l'application (`v2026-12-19f`), dans Aide > Diagnostic et nouveautés, et dans le terminal au lancement
 de `python server.py` (avec le dossier d'où le serveur tourne).
 
+## 2026-12-26 (coûts en FCFA)
+- Coûts en **millions de FCFA** (application, rapport PDF, Excel), convertis à 1 € = 655,957 FCFA. Les prix en k€ d'anciens projets sont ignorés.
+
 ## 2026-12-25m
 - **Graphiques** : plein écran sur tout le panneau (menu des graphiques visible, changement de graphique sans quitter) ; zoom à la molette, déplacement par glisser, boutons +/− et réinitialisation (double-clic).
 - « Rayon de cellule selon le MAPL » : fenêtre centrée sur le MAPL de la zone (±12 dB), repère horizontal du rayon et point étiqueté.

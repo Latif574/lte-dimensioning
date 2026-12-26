@@ -239,7 +239,7 @@ def comparer_scenarios(donnees):
         ligne.update({
             "ok": True, "total": t, "n_zones_en_erreur": t["n_zones"] - t["n_zones_ok"],
             "limitants": sorted({z["res"]["limitant"] for z in calc["zones"] if z["ok"]}),
-            "couts": {k: c[k] for k in ("capex_k", "opex_an_k", "total_horizon_k", "cout_par_abonne_eur", "horizon_ans") if k in c},
+            "couts": {k: c[k] for k in ("capex_k", "opex_an_k", "total_horizon_k", "cout_par_abonne_fcfa", "horizon_ans") if k in c},
             "spectre": {k: f[k] for k in ("bande_requise_mhz", "faisable", "bande_totale_mhz", "motif") if k in f},
         })
         sortie.append(ligne)

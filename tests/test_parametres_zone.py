@@ -51,9 +51,9 @@ def test_hypotheses_projet_puis_surcharge():
 
 def test_couts_secteurs_par_zone():
     c = couts.calculer_couts(30, 3, 10, 1000, None, {"a": 10, "b": 20}, {"a": 3, "b": 1})
-    attendu = 10 * (15 + 3 * 5 + 40 + 10) + 20 * (15 + 1 * 5 + 40 + 10)
-    assert c["capex_k"] == pytest.approx(attendu + 500)
-    assert [z["capex_k"] for z in c["zones"]] == pytest.approx([800, 1400])
+    attendu = 10 * (9.84 + 3 * 3.28 + 26.24 + 6.56) + 20 * (9.84 + 1 * 3.28 + 26.24 + 6.56)
+    assert c["capex_k"] == pytest.approx(attendu + 328)
+    assert [z["capex_k"] for z in c["zones"]] == pytest.approx([524.8, 918.4])
     ligne = next(l for l in c["lignes"] if "secteurs" in l["poste"])
     assert ligne["quantite"] == 50
 
