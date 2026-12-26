@@ -310,7 +310,7 @@ export function aideRaccourcis() {
 
 /* Nouveautés, du plus récent au plus ancien : permet de vérifier d'un coup d'œil qu'on exécute bien la bonne version. */
 const NOUVEAUTES = [
-  ['Carte et graphiques', 'Une zone sans contour (fichier TD) apparaît sur la carte sous forme de carré indicatif avec ses sites ; les graphiques passent en plein écran.'],
+  ['Carte et graphiques', 'Zone sans contour : carré indicatif avec ses sites sur la carte. Graphiques : plein écran avec le menu, zoom (molette, glisser, boutons +/−), graphiques « Rayon » et « Sites selon les abonnés » plus lisibles.'],
   ['Mix de services (QCI)', 'Paramètres radio > groupe « Mix de services (QCI) » : 4 services (VoLTE, streaming, web, données de fond) avec part d\'abonnés, activité et débit ; une ligne par service dans l\'onglet Capacité.'],
   ['Probabilité de couverture et conseils', 'Probabilité de couverture visée (shadowing log-normal) ; panneau « Interprétation et conseils » dans les résultats.'],
   ['Qualité de service, scénarios, rapport de zone court', 'Onglet Qualité de service (blocage d\'Erlang B, débit au bord) ; Dimensionnement > Comparer des scénarios ; rapport PDF d\'une zone en 6 pages.'],
@@ -355,7 +355,7 @@ export function aideAPropos(version = '') {
       h('li', null, 'Lisez le panneau « Interprétation et conseils » : il indique le service dominant.'),
       h('li', null, 'Pour comparer, désactivez le mix : on retrouve le résultat historique (201 sites sur l\'exemple).')),
     h('h3', null, 'Graphiques en plein écran'),
-    para('Page Graphiques : bouton « Plein écran » (ou double-clic sur le graphique). Échap pour quitter.'),
+    para('Page Graphiques : « Plein écran » affiche le menu et le graphique ; changez de graphique sans quitter. Molette ou boutons +/− pour zoomer, glisser pour déplacer, double-clic pour réinitialiser. Échap pour quitter.'),
     para('Les valeurs radio par défaut sont des hypothèses de travail à remplacer par celles du cours.'),
     version ? h('p', { class: 'discret' }, 'Version : ' + version) : null) });
 }

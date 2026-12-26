@@ -329,11 +329,18 @@ table.comparaison td.meilleur { background: rgba(16, 185, 129, .18); font-weight
 .conseils li.attention { color: #92400e; }
 .conseils li.attention .ico { color: #b45309; }
 
-/* Graphiques en plein écran */
+/* Graphiques : plein écran (menu + graphique), zoom */
 .graphes-actions { display: flex; gap: 8px; flex: none; }
-.graphes-vue:fullscreen { background: var(--panneau); padding: 24px 40px 28px; }
-.graphes-vue:fullscreen .graphes-toile { min-height: 0; }
-.graphes-vue:fullscreen .graphes-entete h3 { font-size: 22px; }
-.graphes-vue:fullscreen .graphes-entete p { max-width: none; font-size: 14px; }
-.graphe-canvas { cursor: zoom-in; }
-.graphes-vue:fullscreen .graphe-canvas { cursor: zoom-out; }
+.graphes:fullscreen { background: var(--panneau); height: 100vh; width: 100vw; }
+.graphes:fullscreen .graphes-menu { width: 280px; }
+.graphes:fullscreen .graphes-vue { padding: 22px 36px 26px; }
+.graphes:fullscreen .graphes-entete h3 { font-size: 22px; }
+.graphes:fullscreen .graphes-entete p { max-width: none; font-size: 14px; }
+.graphes:fullscreen .graphe-item { font-size: 15px; padding: 11px 12px; }
+.graphes-toile { position: relative; }
+.graphe-canvas { cursor: grab; touch-action: none; }
+.graphe-canvas.deplace { cursor: grabbing; }
+.graphes-zoom { position: absolute; top: 8px; right: 12px; display: flex; flex-direction: column; gap: 4px; z-index: 2; }
+.graphes-zoom button { width: 34px; height: 34px; border-radius: 8px; border: 1px solid var(--bordure); background: var(--panneau); color: inherit; font-size: 18px; line-height: 1; cursor: pointer; box-shadow: 0 1px 4px rgba(0,0,0,.15); }
+.graphes-zoom button:hover { background: var(--survol); }
+.graphes-astuce { position: absolute; left: 12px; bottom: 4px; font-size: 11.5px; pointer-events: none; opacity: .8; }

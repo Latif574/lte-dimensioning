@@ -3,6 +3,11 @@
 Chaque version est affichée en bas à droite de l'application (`v2026-12-19f`), dans Aide > Diagnostic et nouveautés, et dans le terminal au lancement
 de `python server.py` (avec le dossier d'où le serveur tourne).
 
+## 2026-12-25m
+- **Graphiques** : plein écran sur tout le panneau (menu des graphiques visible, changement de graphique sans quitter) ; zoom à la molette, déplacement par glisser, boutons +/− et réinitialisation (double-clic).
+- « Rayon de cellule selon le MAPL » : fenêtre centrée sur le MAPL de la zone (±12 dB), repère horizontal du rayon et point étiqueté.
+- « Sites selon le nombre d'abonnés » : résultat en trait épais, couverture et capacité distinctes, point étiqueté du nombre de sites de la zone.
+
 ## 2026-12-25l
 - **Zone sans contour sur la carte** : un projet de TD (surface + abonnés, sans polygone) affichait ni zone ni sites. Un carré indicatif de même surface est désormais posé sur la carte (Dakar par défaut, ou près des autres zones), avec les sites calculés. Dessiner ou importer le contour réel le remplace.
 - **Graphiques en plein écran** : bouton « Plein écran » et double-clic sur le graphique ; Échap pour quitter.
