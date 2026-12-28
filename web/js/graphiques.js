@@ -24,8 +24,25 @@ const pluginLignes = {
     ctx.save(); ctx.globalCompositeOperation = 'destination-over'; ctx.fillStyle = opts.fond; ctx.fillRect(0, 0, chart.width, chart.height); ctx.restore();
   },
   afterDatasetsDraw(chart, _args, opts) {
-    if (!opts || !opts.verticales || !chart.scales.x) return;
+    if (!opts || !chart.scales.x) return;
     const { ctx, chartArea, scales } = chart;
+    (opts.horizontales || []).forEach((l) => {
+      const py = scales.y.getPixelForValue(l.y);
+      if (!(py >= chartArea.top && py <= chartArea.bottom)) return;
+      ctx.save(); ctx.setLineDash([6, 4]); ctx.lineWidth = 1.5; ctx.strokeStyle = l.couleur;
+      ctx.beginPath(); ctx.moveTo(chartArea.left, py); ctx.lineTo(chartArea.right, py); ctx.stroke();
+      ctx.setLineDash([]); ctx.fillStyle = l.couleur; ctx.font = '700 13px system-ui, sans-serif'; ctx.textAlign = 'left';
+      ctx.fillText(l.label, chartArea.left + 8, py - 6); ctx.restore();
+    });
+    (opts.pointsEtiquetes || []).forEach((p) => {
+      const px = scales.x.getPixelForValue(p.x), py = scales.y.getPixelForValue(p.y);
+      if (!(px >= chartArea.left && px <= chartArea.right && py >= chartArea.top && py <= chartArea.bottom)) return;
+      ctx.save(); ctx.fillStyle = p.couleur; ctx.strokeStyle = '#fff'; ctx.lineWidth = 2.5;
+      ctx.beginPath(); ctx.arc(px, py, 7, 0, 2 * Math.PI); ctx.fill(); ctx.stroke();
+      if (p.texte) { ctx.font = '700 13px system-ui, sans-serif'; ctx.textAlign = 'right'; ctx.fillText(p.texte, px - 12, py - 10); }
+      ctx.restore();
+    });
+    if (!opts.verticales) return;
     opts.verticales.forEach((l, i) => {
       const px = scales.x.getPixelForValue(l.x);
       if (!(px >= chartArea.left && px <= chartArea.right)) return;
@@ -64,13 +81,20 @@ export function fabriquerGraphiques({ g, zone, projet }, c = { texte: '#1f2937',
 
   if (g) {
     const o1 = base(c, { xTitre: tr('MAPL (dB)'), yTitre: tr('Rayon de cellule (km)'), verticales: [{ x: g.rayon_mapl.mapl, couleur: PALETTE.gris, label: `MAPL = ${fr(g.rayon_mapl.mapl, 1)} dB` }] });
+    o1.scales.x.min = Math.max(g.rayon_mapl.x[0], g.rayon_mapl.mapl - 12);
+    o1.scales.x.max = Math.min(g.rayon_mapl.x[g.rayon_mapl.x.length - 1], g.rayon_mapl.mapl + 12);
+    o1.scales.y.ticks.callback = (v) => fr(v, 2);
     o1.plugins.tooltip.callbacks = { title: (it) => `MAPL ${fr(it[0].parsed.x, 1)} dB`, label: (it) => ` ${it.dataset.label} : ${fr(it.parsed.y, 3)} km` };
     const rayonActuel = zone && zone.resultat ? zone.resultat.rayon_km : null;
+    if (rayonActuel) {
+      o1.plugins.lignes.horizontales = [{ y: rayonActuel, couleur: PALETTE.orange, label: `R = ${fr(rayonActuel, 3)} km` }];
+      o1.plugins.lignes.pointsEtiquetes = [{ x: g.rayon_mapl.mapl, y: rayonActuel, couleur: PALETTE.orange }];
+    }
     liste.push({
       id: 'rayon', titre: tr('Rayon de cellule selon le MAPL'), aide: tr('Plus le bilan de liaison admet d\'affaiblissement, plus la cellule est grande (modèle de Hata). Le trait marque le MAPL de la zone.'),
       config: { type: 'line', plugins: [pluginLignes], options: o1, data: { datasets: [
-        { label: tr('Rayon'), data: pts(g.rayon_mapl.x, g.rayon_mapl.y), borderColor: PALETTE.bleu, backgroundColor: alpha(PALETTE.bleu, 0.14), fill: true, tension: 0.35, pointRadius: 0, pointHoverRadius: 6, borderWidth: 2.5 },
-        ...(rayonActuel ? [{ label: tr('Zone') + ' ' + nomZone, data: [{ x: g.rayon_mapl.mapl, y: rayonActuel }], showLine: false, pointRadius: 8, pointHoverRadius: 10, backgroundColor: PALETTE.orange, borderColor: '#fff', borderWidth: 2 }] : []),
+        { label: tr('Rayon'), data: pts(g.rayon_mapl.x, g.rayon_mapl.y), borderColor: PALETTE.bleu, backgroundColor: alpha(PALETTE.bleu, 0.08), fill: true, tension: 0.35, pointRadius: 0, pointHoverRadius: 6, borderWidth: 3.5 },
+        ...(rayonActuel ? [{ label: tr('Zone') + ' ' + nomZone, data: [{ x: g.rayon_mapl.mapl, y: rayonActuel }], showLine: false, pointRadius: 10, pointHoverRadius: 12, backgroundColor: PALETTE.orange, borderColor: '#fff', borderWidth: 2 }] : []),
       ] } },
     });
 
@@ -90,11 +114,13 @@ export function fabriquerGraphiques({ g, zone, projet }, c = { texte: '#1f2937',
     o3.plugins.tooltip.callbacks = { title: (it) => `${entier(it[0].parsed.x)} ${tr('abonnés')}`, label: (it) => ` ${it.dataset.label} : ${entier(it.parsed.y)} ${tr('sites')}` };
     o3.scales.x.ticks.callback = (v) => entier(v);
     const ligne = (label, couleur, y, extra = {}) => ({ label, data: pts(g.abonnes.x, y), borderColor: couleur, backgroundColor: couleur, tension: 0.2, pointRadius: 0, pointHoverRadius: 5, borderWidth: 2.5, ...extra });
+    const nActuel = zone && zone.resultat ? zone.resultat.n_final : null;
+    if (g.abonnes.actuel && nActuel) o3.plugins.lignes.pointsEtiquetes = [{ x: g.abonnes.actuel, y: nActuel, couleur: PALETTE.orange, texte: `${entier(nActuel)} ${tr('sites')}` }];
     liste.push({
       id: 'abonnes', titre: tr('Sites selon le nombre d\'abonnés'), aide: tr('Au début la couverture impose le nombre de sites ; au-delà de la bascule, c\'est la capacité. Le résultat est le maximum des deux.'),
       config: { type: 'line', plugins: [pluginLignes], options: o3, data: { datasets: [
-        ligne(tr('Couverture'), PALETTE.bleu, g.abonnes.couverture), ligne(tr('Capacité'), PALETTE.orange, g.abonnes.capacite),
-        ligne(tr('Résultat = max'), c.texte, g.abonnes.final, { borderDash: [7, 5], borderWidth: 2 })] } },
+        ligne(tr('Résultat = max'), c.texte, g.abonnes.final, { borderWidth: 7, borderColor: alpha(c.texte, 0.22), backgroundColor: alpha(c.texte, 0.22), order: 3 }),
+        ligne(tr('Couverture'), PALETTE.bleu, g.abonnes.couverture, { borderWidth: 3, order: 2 }), ligne(tr('Capacité'), PALETTE.orange, g.abonnes.capacite, { borderWidth: 3, borderDash: [8, 5], order: 1 })] } },
     });
   }
 
@@ -145,7 +171,7 @@ export function fabriquerGraphiques({ g, zone, projet }, c = { texte: '#1f2937',
   const capex = co ? co.lignes.filter((l) => l.poste.startsWith('CAPEX') && l.total_k > 0) : [];
   const o5 = base(c, { legende: true });
   delete o5.scales; o5.interaction = { mode: 'nearest', intersect: true }; o5.cutout = '58%';
-  o5.plugins.tooltip.callbacks = { label: (it) => { const tot = it.dataset.data.reduce((a, b) => a + b, 0); return ` ${it.label} : ${fr(it.parsed, 0)} k€ (${fr(100 * it.parsed / tot, 1)} %)`; } };
+  o5.plugins.tooltip.callbacks = { label: (it) => { const tot = it.dataset.data.reduce((a, b) => a + b, 0); return ` ${it.label} : ${fr(it.parsed, 0)} M FCFA (${fr(100 * it.parsed / tot, 1)} %)`; } };
   liste.push(capex.length ? {
     id: 'capex', titre: tr('Répartition du CAPEX'), aide: tr('Part de chaque poste dans l\'investissement initial du projet.'),
     config: { type: 'doughnut', plugins: [pluginLignes], options: o5, data: { labels: capex.map((l) => tr(l.poste.replace('CAPEX : ', ''))), datasets: [
@@ -205,10 +231,11 @@ export class PageGraphiques {
     const choix = h('select', { id: 'graphes-zone', 'aria-label': 'Zone' }, ...zones.map((z) => h('option', { value: z.id }, z.nom)));
     choix.value = this.zoneId || '';
     choix.addEventListener('change', () => this.afficher(choix.value));
-    this.conteneur.append(h('div', { class: 'graphes' },
+    this.racine = h('div', { class: 'graphes' },
       h('div', { class: 'graphes-menu' }, h('h3', null, 'Graphiques'),
         zones.length ? h('label', { class: 'graphes-zone' }, h('span', { class: 'discret' }, 'Zone d\'étude'), choix) : null, this.menu),
-      this.vue));
+      this.vue);
+    this.conteneur.append(this.racine);
     this.remplirMenu();
     this.tracer();
   }
@@ -228,15 +255,85 @@ export class PageGraphiques {
     if (this.erreur) { this.vue.append(h('p', { class: 'graphes-vide' }, 'Graphiques indisponibles : ' + this.erreur)); return; }
     if (!gr) return;
     const exporter = h('button', { class: 'btn petit', type: 'button', disabled: !!gr.vide, onclick: () => this.exporter(gr) }, 'Exporter en PNG');
-    this.vue.append(h('div', { class: 'graphes-entete' }, h('div', null, h('h3', null, gr.titre), gr.aide ? h('p', { class: 'discret' }, gr.aide) : null), exporter));
+    const pleinEcran = h('button', { class: 'btn petit', type: 'button', disabled: !!gr.vide, title: 'Plein écran : le menu des graphiques reste visible (Échap pour quitter)', onclick: () => this.basculerPleinEcran() }, document.fullscreenElement ? 'Quitter le plein écran' : 'Plein écran');
+    this.vue.append(h('div', { class: 'graphes-entete' }, h('div', null, h('h3', null, gr.titre), gr.aide ? h('p', { class: 'discret' }, gr.aide) : null), h('div', { class: 'graphes-actions' }, pleinEcran, exporter)));
     if (gr.vide) { this.vue.append(h('p', { class: 'graphes-vide' }, gr.vide)); return; }
     if (typeof window.Chart === 'undefined') { this.vue.append(h('p', { class: 'graphes-vide' }, 'La bibliothèque de graphiques n\'a pas pu être chargée (connexion internet requise).')); return; }
     this.canvas = h('canvas', { class: 'graphe-canvas' });
-    this.vue.append(h('div', { class: 'graphes-toile' }, this.canvas));
+    const zoomable = gr.config.type !== 'doughnut';
+    const outils = zoomable ? h('div', { class: 'graphes-zoom' },
+      h('button', { type: 'button', title: 'Zoom avant (ou molette)', onclick: () => this.zoomer(0.7) }, '+'),
+      h('button', { type: 'button', title: 'Zoom arrière', onclick: () => this.zoomer(1 / 0.7) }, '−'),
+      h('button', { type: 'button', title: 'Réinitialiser (ou double-clic)', onclick: () => this.reinitialiserZoom() }, '⟲')) : null;
+    this.vue.append(h('div', { class: 'graphes-toile' }, this.canvas, outils,
+      zoomable ? h('div', { class: 'graphes-astuce discret' }, 'Molette : zoom · Glisser : déplacer · Double-clic : réinitialiser') : null));
     this.chart = new window.Chart(this.canvas, gr.config);
+    if (zoomable) this.activerZoom();
+    if (!this.ecouteFs) {
+      this.ecouteFs = () => setTimeout(() => this.tracer(), 80);
+      document.addEventListener('fullscreenchange', this.ecouteFs);
+    }
   }
 
-  detruire() { if (this.chart) { this.chart.destroy(); this.chart = null; } }
+  basculerPleinEcran() {
+    if (document.fullscreenElement) { document.exitFullscreen(); return; }
+    const racine = this.racine || this.vue;
+    if (racine && racine.requestFullscreen) racine.requestFullscreen().catch(() => {});
+  }
+
+  /* ----- Zoom : molette, glisser pour déplacer, boutons, double-clic pour revenir ----- */
+  zoomer(facteur, px = null, py = null) {
+    const ch = this.chart; if (!ch || !ch.scales.x) return;
+    const aire = ch.chartArea;
+    const cx = px === null ? (aire.left + aire.right) / 2 : px, cy = py === null ? (aire.top + aire.bottom) / 2 : py;
+    ['x', 'y'].forEach((axe) => {
+      const sc = ch.scales[axe], opt = ch.options.scales[axe];
+      if (!this.zoomBase) this.zoomBase = {};
+      if (!this.zoomBase[axe]) this.zoomBase[axe] = { min: sc.min, max: sc.max, optMin: opt.min, optMax: opt.max };
+      const centre = sc.getValueForPixel(axe === 'x' ? cx : cy);
+      opt.min = centre - (centre - sc.min) * facteur; opt.max = centre + (sc.max - centre) * facteur;
+      if (axe === 'y' && sc.min >= 0 && opt.min < 0) opt.min = 0;
+    });
+    ch.update('none');
+  }
+
+  deplacer(dxPx, dyPx) {
+    const ch = this.chart; if (!ch || !ch.scales.x) return;
+    ['x', 'y'].forEach((axe) => {
+      const sc = ch.scales[axe], opt = ch.options.scales[axe];
+      if (!this.zoomBase) this.zoomBase = {};
+      if (!this.zoomBase[axe]) this.zoomBase[axe] = { min: sc.min, max: sc.max, optMin: opt.min, optMax: opt.max };
+      const d = axe === 'x' ? sc.getValueForPixel(sc.left) - sc.getValueForPixel(sc.left + dxPx) : sc.getValueForPixel(sc.top) - sc.getValueForPixel(sc.top + dyPx);
+      opt.min = sc.min + d; opt.max = sc.max + d;
+    });
+    ch.update('none');
+  }
+
+  reinitialiserZoom() {
+    const ch = this.chart; if (!ch || !this.zoomBase) return;
+    ['x', 'y'].forEach((axe) => {
+      const b = this.zoomBase[axe]; if (!b) return;
+      ch.options.scales[axe].min = b.optMin; ch.options.scales[axe].max = b.optMax;
+    });
+    this.zoomBase = null; ch.update();
+  }
+
+  activerZoom() {
+    const cv = this.canvas; this.zoomBase = null;
+    const pos = (e) => { const r = cv.getBoundingClientRect(); return [e.clientX - r.left, e.clientY - r.top]; };
+    cv.addEventListener('wheel', (e) => { e.preventDefault(); const [x, y] = pos(e); this.zoomer(e.deltaY < 0 ? 0.8 : 1.25, x, y); }, { passive: false });
+    let prec = null;
+    cv.addEventListener('pointerdown', (e) => { prec = [e.clientX, e.clientY]; cv.setPointerCapture(e.pointerId); cv.classList.add('deplace'); });
+    cv.addEventListener('pointermove', (e) => { if (!prec) return; this.deplacer(e.clientX - prec[0], e.clientY - prec[1]); prec = [e.clientX, e.clientY]; });
+    const fin = () => { prec = null; cv.classList.remove('deplace'); };
+    cv.addEventListener('pointerup', fin); cv.addEventListener('pointercancel', fin);
+    cv.addEventListener('dblclick', () => this.reinitialiserZoom());
+  }
+
+  detruire() {
+    if (this.chart) { this.chart.destroy(); this.chart = null; }
+    if (this.ecouteFs) { document.removeEventListener('fullscreenchange', this.ecouteFs); this.ecouteFs = null; }
+  }
 
   async exporter(gr) {
     if (!this.chart) return;

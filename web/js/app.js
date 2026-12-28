@@ -404,16 +404,37 @@ async function calculerTout(raison = 'manuel') {
   autosauvegarde(); majTitre(); rendreTout();
 }
 
+/* Zone sans contour (ex. fichier de TD : surface + abonnés seulement) : carré indicatif de même surface, posé sur la carte pour visualiser les sites. */
+function calculerIndicatifs() {
+  etat.indicatifs = {};
+  const zones = etat.projet.zones;
+  const reelles = zones.filter((z) => z.polygone && z.polygone.length);
+  let lat0 = 14.772, lon0 = -17.275;   // région de Dakar, dans les terres (évite la mer)
+  if (reelles.length) {
+    const pts = reelles[0].polygone;
+    lat0 = pts.reduce((s, p) => s + p[0], 0) / pts.length; lon0 = pts.reduce((s, p) => s + p[1], 0) / pts.length;
+  }
+  let decalageKm = 0;
+  zones.filter((z) => !z.polygone && z.resultat).forEach((z) => {
+    const cote = Math.sqrt(Math.max(z.surface_km2, 0.001)), dLat = cote / 2 / 111.32, dLon = cote / 2 / (111.32 * Math.cos(lat0 * Math.PI / 180));
+    const cLon = lon0 + decalageKm / (111.32 * Math.cos(lat0 * Math.PI / 180));
+    etat.indicatifs[z.id] = [[lat0 - dLat, cLon - dLon], [lat0 - dLat, cLon + dLon], [lat0 + dLat, cLon + dLon], [lat0 + dLat, cLon - dLon]];
+    decalageKm += cote + 2;
+  });
+}
+
 function calculerSites() {
   etat.sites = {}; etat.listeSites = [];
+  calculerIndicatifs();
   const codes = new Set();
   etat.projet.zones.forEach((z) => {
     if (!z.resultat) return;
     const n = z.resultat.n_final, code = codeZone(z.nom, codes);
-    if (!z.polygone) return;
+    const poly = z.polygone || etat.indicatifs[z.id];
+    if (!poly) return;
     if (n > MAX_SITES_ZONE) { journal('warn', `Zone « ${z.nom} » : ${entier(n)} sites, trop pour les positionner sur la carte (maximum ${entier(MAX_SITES_ZONE)}). Réduisez la zone.`); return; }
-    const aire = Geo.aireKm2(z.polygone);
-    const pl = Geo.placerSites(z.polygone, n, aire / n);
+    const aire = Geo.aireKm2(poly);
+    const pl = Geo.placerSites(poly, n, aire / n);
     const brut = pl.sites.map((s, i) => ({ lat: s[0], lon: s[1], hex: pl.hexagones[i] }));
     brut.sort((a, b) => (b.lat - a.lat) || (a.lon - b.lon));
     const m = etat.config.morphologies[z.morphologie];
@@ -447,9 +468,13 @@ function majBoutons() {
 function rendreCarte() {
   const c = etat.carte;
   if (!c || !c.prete || !etat.projet) return;
-  c.dessinerZones(etat.projet.zones, etat.selection.type === 'zone' ? etat.selection.id : null);
+  c.dessinerZones(etat.projet.zones, etat.selection.type === 'zone' ? etat.selection.id : null, etat.indicatifs || {});
   c.dessinerSites(etat.sites, etat.projet.zones);
-  c.majLegende(etat.config.morphologies, new Set(etat.projet.zones.filter((z) => z.polygone).map((z) => z.morphologie)));
+  c.majLegende(etat.config.morphologies, new Set(etat.projet.zones.filter((z) => z.polygone || (etat.indicatifs || {})[z.id]).map((z) => z.morphologie)));
+  if (Object.keys(etat.indicatifs || {}).length && etat.indicatifsVus !== Object.keys(etat.indicatifs).join()) {
+    etat.indicatifsVus = Object.keys(etat.indicatifs).join(); c.toutVoir();
+    journal('info', 'Zone sans contour : un carré indicatif de même surface est affiché sur la carte. Dessinez ou importez le contour réel pour placer les sites au bon endroit.');
+  }
 }
 
 /* ----- Explorateur ----- */

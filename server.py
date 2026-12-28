@@ -19,7 +19,7 @@ ENTIERS = {"n_secteurs", "ul_prb", "n_abonnes", "type_zone", "efficacite_auto", 
 PRB_PAR_BANDE = {1.4: 6, 3: 15, 5: 25, 10: 50, 15: 75, 20: 100}
 
 
-VERSION = "2026-12-25k : mix de services (QCI), probabilité de couverture, conseils"
+VERSION = "2026-12-25m : graphiques plein écran avec menu, zoom, rayon et abonnés plus lisibles"
 SURFACE_MAX_MODELE_KM2 = 5000
 
 
@@ -239,7 +239,7 @@ def comparer_scenarios(donnees):
         ligne.update({
             "ok": True, "total": t, "n_zones_en_erreur": t["n_zones"] - t["n_zones_ok"],
             "limitants": sorted({z["res"]["limitant"] for z in calc["zones"] if z["ok"]}),
-            "couts": {k: c[k] for k in ("capex_k", "opex_an_k", "total_horizon_k", "cout_par_abonne_eur", "horizon_ans") if k in c},
+            "couts": {k: c[k] for k in ("capex_k", "opex_an_k", "total_horizon_k", "cout_par_abonne_fcfa", "horizon_ans") if k in c},
             "spectre": {k: f[k] for k in ("bande_requise_mhz", "faisable", "bande_totale_mhz", "motif") if k in f},
         })
         sortie.append(ligne)

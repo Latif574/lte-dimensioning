@@ -71,17 +71,17 @@ export const GROUPES_HYPOTHESES = [
 ];
 
 export const GROUPES_COUTS = [
-  { titre: 'Investissement (CAPEX)', note: 'Prix en k€ (milliers d\'euros) : valeurs de travail à remplacer par celles du cours ou d\'un devis.', champs: [
-    champ('cout_site_base_k', 'Base du site (eNodeB, installation)', 'k€ / site', { min: 0, step: 1 }),
-    champ('cout_secteur_k', 'Secteur (radio + antenne)', 'k€ / secteur', { min: 0, step: 0.5 }),
-    champ('cout_genie_civil_k', 'Génie civil et pylône', 'k€ / site', { min: 0, step: 1 }),
-    champ('cout_transmission_k', 'Transmission (faisceau ou fibre)', 'k€ / site', { min: 0, step: 1 }),
-    champ('licence_k_par_mhz', 'Licence de spectre', 'k€ / MHz', { min: 0, step: 5, aide: 'Payée une seule fois, proportionnelle à la bande passante.' }),
+  { titre: 'Investissement (CAPEX)', note: 'Prix en millions de FCFA : valeurs de travail à remplacer par celles du cours ou d\'un devis.', champs: [
+    champ('cout_site_base_mf', 'Base du site (eNodeB, installation)', 'M FCFA / site', { min: 0, step: 0.01 }),
+    champ('cout_secteur_mf', 'Secteur (radio + antenne)', 'M FCFA / secteur', { min: 0, step: 0.01 }),
+    champ('cout_genie_civil_mf', 'Génie civil et pylône', 'M FCFA / site', { min: 0, step: 0.01 }),
+    champ('cout_transmission_mf', 'Transmission (faisceau ou fibre)', 'M FCFA / site', { min: 0, step: 0.01 }),
+    champ('licence_mf_par_mhz', 'Licence de spectre', 'M FCFA / MHz', { min: 0, step: 0.01, aide: 'Payée une seule fois, proportionnelle à la bande passante.' }),
   ] },
   { titre: 'Exploitation (OPEX)', champs: [
-    champ('opex_loyer_k', 'Loyer du site', 'k€ / site / an', { min: 0, step: 0.5 }),
-    champ('opex_energie_k', 'Énergie', 'k€ / site / an', { min: 0, step: 0.5 }),
-    champ('opex_transmission_k', 'Abonnement de transmission', 'k€ / site / an', { min: 0, step: 0.5 }),
+    champ('opex_loyer_mf', 'Loyer du site', 'M FCFA / site / an', { min: 0, step: 0.01 }),
+    champ('opex_energie_mf', 'Énergie', 'M FCFA / site / an', { min: 0, step: 0.01 }),
+    champ('opex_transmission_mf', 'Abonnement de transmission', 'M FCFA / site / an', { min: 0, step: 0.01 }),
     champ('opex_maintenance_pct', 'Maintenance', '% du CAPEX / an', { min: 0, max: 100, step: 0.5, aide: 'Pourcentage du CAPEX des sites (hors licence), par an.' }),
     champ('horizon_ans', 'Horizon d\'évaluation', 'ans', { min: 1, step: 1, aide: 'Coût total = CAPEX + horizon x OPEX annuel.' }),
   ] },
@@ -310,6 +310,7 @@ export function aideRaccourcis() {
 
 /* Nouveautés, du plus récent au plus ancien : permet de vérifier d'un coup d'œil qu'on exécute bien la bonne version. */
 const NOUVEAUTES = [
+  ['Carte et graphiques', 'Zone sans contour : carré indicatif avec ses sites sur la carte. Graphiques : plein écran avec le menu, zoom (molette, glisser, boutons +/−), graphiques « Rayon » et « Sites selon les abonnés » plus lisibles.'],
   ['Mix de services (QCI)', 'Paramètres radio > groupe « Mix de services (QCI) » : 4 services (VoLTE, streaming, web, données de fond) avec part d\'abonnés, activité et débit ; une ligne par service dans l\'onglet Capacité.'],
   ['Probabilité de couverture et conseils', 'Probabilité de couverture visée (shadowing log-normal) ; panneau « Interprétation et conseils » dans les résultats.'],
   ['Qualité de service, scénarios, rapport de zone court', 'Onglet Qualité de service (blocage d\'Erlang B, débit au bord) ; Dimensionnement > Comparer des scénarios ; rapport PDF d\'une zone en 6 pages.'],
@@ -344,7 +345,7 @@ export function aideAPropos(version = '') {
   modale({ titre: 'À propos', boutons: [{ label: 'Fermer', primaire: true }], contenu: h('div', { class: 'aide' },
     h('h3', null, 'Dimensionnement LTE'), para('Projet 6 · Ingénierie des réseaux mobiles · ESP/UCAD'),
     para('Outil de dimensionnement des réseaux LTE : couverture, capacité, zones multiples, rapports.'),
-    para('Nouveautés : mix de services QCI, probabilité de couverture, conseils actionnables (voir Aide > Diagnostic et nouveautés).'),
+    para('Nouveautés : mix de services QCI, probabilité de couverture, conseils actionnables, carré indicatif des zones sans contour, graphiques en plein écran (voir Aide > Diagnostic et nouveautés).'),
     h('h3', null, 'Comment utiliser le mix de services (QCI)'),
     h('ol', null,
       h('li', null, 'Dimensionnement > Paramètres radio du projet, groupe « Mix de services (QCI) ».'),
@@ -353,6 +354,8 @@ export function aideAPropos(version = '') {
       h('li', null, 'Cliquez sur Calculer (F5), puis ouvrez l\'onglet Capacité : une ligne par service, puis le trafic total.'),
       h('li', null, 'Lisez le panneau « Interprétation et conseils » : il indique le service dominant.'),
       h('li', null, 'Pour comparer, désactivez le mix : on retrouve le résultat historique (201 sites sur l\'exemple).')),
+    h('h3', null, 'Graphiques en plein écran'),
+    para('Page Graphiques : « Plein écran » affiche le menu et le graphique ; changez de graphique sans quitter. Molette ou boutons +/− pour zoomer, glisser pour déplacer, double-clic pour réinitialiser. Échap pour quitter.'),
     para('Les valeurs radio par défaut sont des hypothèses de travail à remplacer par celles du cours.'),
     version ? h('p', { class: 'discret' }, 'Version : ' + version) : null) });
 }

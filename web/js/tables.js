@@ -150,12 +150,12 @@ export function tableQos(r) {
 }
 
 /* ---------- Coûts ---------- */
-const kEur = (x, n = 1) => fr(x, n) + ' k€';
+const kEur = (x, n = 1) => fr(x, n) + ' M FCFA';
 
 export function tableCouts(c, zones) {
   if (!c) return message('Aucun calcul : les coûts se calculent à partir du nombre de sites.');
   if (c.erreur) return message(c.erreur, { icon: 'alerte' });
-  const lignes = c.lignes.map((l) => ({ cells: [l.poste, N(l.unitaire_k === null ? fr(l.quantite, 1) + ' %' : fr(l.quantite, l.quantite % 1 ? 1 : 0)), N(l.unitaire_k === null ? '' : fr(l.unitaire_k, 1)), N(fr(l.total_k, 1))] }));
+  const lignes = c.lignes.map((l) => ({ cells: [l.poste, N(l.unitaire_k === null ? fr(l.quantite, 1) + ' %' : fr(l.quantite, l.quantite % 1 ? 1 : 0)), N(l.unitaire_k === null ? '' : fr(l.unitaire_k, 2)), N(fr(l.total_k, 1))] }));
   lignes.push({ total: true, cells: ['CAPEX total', '', '', N(kEur(c.capex_k))] });
   lignes.push({ total: true, cells: ['OPEX annuel', '', '', N(kEur(c.opex_an_k))] });
   lignes.push({ total: true, cells: [`Coût total sur ${c.horizon_ans} an(s)`, '', 'CAPEX + horizon x OPEX', N(kEur(c.total_horizon_k))] });
@@ -163,12 +163,12 @@ export function tableCouts(c, zones) {
     { cells: ['Sites', N(entier(c.n_sites))] },
     { cells: ['CAPEX par site (licence exclue)', N(kEur(c.cout_site_k))] },
     { cells: ['Coût total par site', N(kEur(c.cout_par_site_k))] },
-    { cells: ['Coût total par abonné', N(fr(c.cout_par_abonne_eur, 0) + ' €')] },
+    { cells: ['Coût total par abonné', N(fr(c.cout_par_abonne_fcfa, 0) + ' FCFA')] },
   ]);
   const parZone = c.zones.length > 1 ? grille(['Zone d\'étude', { t: 'Sites', num: true }, { t: 'CAPEX', num: true }, { t: 'OPEX annuel', num: true }],
     c.zones.map((z) => ({ cells: [(zones.find((x) => x.id === z.id) || { nom: z.id }).nom, N(entier(z.n_sites)), N(kEur(z.capex_k)), N(kEur(z.opex_an_k))] }))) : null;
   return h('div', null,
-    grille(['Poste', { t: 'Quantité', num: true }, { t: 'Prix unitaire (k€)', num: true }, { t: 'Total (k€)', num: true }], lignes),
+    grille(['Poste', { t: 'Quantité', num: true }, { t: 'Prix unitaire (M FCFA)', num: true }, { t: 'Total (M FCFA)', num: true }], lignes),
     resume, parZone,
     h('p', { class: 'note-table' }, 'Prix unitaires : hypothèses de travail modifiables. La licence est comptée une fois pour le projet.'));
 }

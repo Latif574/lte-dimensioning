@@ -3,11 +3,19 @@
 Chaque version est affichée en bas à droite de l'application (`v2026-12-19f`), dans Aide > Diagnostic et nouveautés, et dans le terminal au lancement
 de `python server.py` (avec le dossier d'où le serveur tourne).
 
-## 2026-12-25k
-- **Mix de services (QCI)** : nouveau module `src/services.py` ; 4 services (VoLTE QCI 1, streaming QCI 6, web QCI 8, données de fond QCI 9) avec part d'abonnés, activité en heure chargée et débit. Trafic par abonné = somme des services. Désactivé par défaut (`mix_actif = 0`) : résultats historiques inchangés (201 sites).
-- Interface : groupe « Mix de services (QCI) » dans les paramètres radio, une ligne par service dans l'onglet Capacité, conseil sur le service dominant.
-- Aide > À propos : mode d'emploi du mix ; Aide > Diagnostic : nouveautés mises à jour ; version `2026-12-25k`.
-- 7 nouveaux tests (192 au total).
+## 2026-12-26 (coûts en FCFA)
+- Coûts en **millions de FCFA** (application, rapport PDF, Excel), convertis à 1 € = 655,957 FCFA. Les prix en k€ d'anciens projets sont ignorés.
+
+## 2026-12-25m
+- **Graphiques** : plein écran sur tout le panneau (menu des graphiques visible, changement de graphique sans quitter) ; zoom à la molette, déplacement par glisser, boutons +/− et réinitialisation (double-clic).
+- « Rayon de cellule selon le MAPL » : fenêtre centrée sur le MAPL de la zone (±12 dB), repère horizontal du rayon et point étiqueté.
+- « Sites selon le nombre d'abonnés » : résultat en trait épais, couverture et capacité distinctes, point étiqueté du nombre de sites de la zone.
+
+## 2026-12-25l
+- **Zone sans contour sur la carte** : un projet de TD (surface + abonnés, sans polygone) affichait ni zone ni sites. Un carré indicatif de même surface est désormais posé sur la carte (Dakar par défaut, ou près des autres zones), avec les sites calculés. Dessiner ou importer le contour réel le remplace.
+- **Graphiques en plein écran** : bouton « Plein écran » et double-clic sur le graphique ; Échap pour quitter.
+- **Mix de services (QCI)** : module `src/services.py`, 4 services (QCI 1, 6, 8, 9), groupe de paramètres, lignes dans l'onglet Capacité, conseil sur le service dominant. Désactivé par défaut (201 sites inchangés).
+- Aide > À propos : mode d'emploi ; version `2026-12-25l` ; 7 tests ajoutés (192 au total).
 
 ## 2026-12-25 (amélioration documentation)
 - **README** : nouvelle section « Validation automatique » (170 tests, captures d'écran de l'exécution et de la répartition) ; correction de la section « Prévu ensuite » devenue obsolète.

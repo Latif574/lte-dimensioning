@@ -17,7 +17,7 @@ function tableComparaison(sc) {
   const base = sc[0];
   const ecart = (v, ref) => (!ref || v === ref ? '' : ` (${v > ref ? '+' : ''}${fr(100 * (v - ref) / ref, 0)} %)`);
   const ok = (s, f, vide = '-') => (s.ok ? f(s) : vide);
-  const euros = (k) => (Math.abs(k) >= 1000 ? `${fr(k / 1000, 2)} M€` : `${fr(k, 1)} k€`);
+  const euros = (k) => (Math.abs(k) >= 1000 ? `${fr(k / 1000, 2)} Md FCFA` : `${fr(k, 1)} M FCFA`);
   const valides = sc.filter((s) => s.ok && s.couts);
   const meilleur = valides.length ? valides.reduce((a, b) => (b.couts.total_horizon_k < a.couts.total_horizon_k ? b : a)) : null;
   const max = Math.max(1, ...sc.filter((s) => s.ok).map((s) => s.total.n_final));
@@ -33,7 +33,7 @@ function tableComparaison(sc) {
     ligne('CAPEX', (s) => cel(ok(s, (x) => (x.couts ? euros(x.couts.capex_k) : '-')))),
     ligne('OPEX annuel', (s) => cel(ok(s, (x) => (x.couts ? euros(x.couts.opex_an_k) : '-')))),
     ligne('Coût total', (s) => cel(ok(s, (x) => (x.couts ? euros(x.couts.total_horizon_k) + ecart(x.couts.total_horizon_k, base.couts ? base.couts.total_horizon_k : 0) : '-')), s === meilleur ? 'meilleur' : ''), { total: true }),
-    ligne('Coût par abonné', (s) => cel(ok(s, (x) => (x.couts ? `${entier(x.couts.cout_par_abonne_eur)} €` : '-')))),
+    ligne('Coût par abonné', (s) => cel(ok(s, (x) => (x.couts ? `${entier(x.couts.cout_par_abonne_fcfa)} FCFA` : '-')))),
     ligne('Spectre requis', (s) => cel(ok(s, (x) => (x.spectre ? `${fr(x.spectre.bande_requise_mhz, 1)} MHz${x.spectre.faisable ? '' : ' (insuffisant)'}` : '-')))),
   ];
   const erreurs = sc.filter((s) => !s.ok).map((s) => h('p', { class: 'erreur-form' }, `${s.nom} : ${s.erreur || 'aucune zone calculable'}`));
